@@ -21,16 +21,17 @@ public class WebPushClient {
     private final boolean enabled;
     private final String publicKey, privateKey, subject;
     private Transport service;
+    private final SharedHttpClient transport;
     private HttpClient http;
     private synchronized HttpClient http() {
-        if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-                .followRedirects(HttpClient.Redirect.NEVER).build();
+        if (http == null) http = transport.get();
         return http;
     }
     public WebPushClient(ObjectMapper json, @Value("${app.web-push.enabled:false}") boolean enabled,
             @Value("${app.web-push.public-key:}") String publicKey, @Value("${app.web-push.private-key:}") String privateKey,
-            @Value("${app.web-push.subject:}") String subject) {
+            @Value("${app.web-push.subject:}") String subject, SharedHttpClient transport) {
         this.json = json; this.enabled = enabled; this.publicKey = publicKey; this.privateKey = privateKey; this.subject = subject;
+        this.transport = transport;
     }
     public boolean available() { return enabled && !publicKey.isBlank() && !privateKey.isBlank()
             && (subject.startsWith("mailto:") || subject.startsWith("https://")); }

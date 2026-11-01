@@ -34,7 +34,7 @@ class WebPushEncryptionTests {
         generator.initialize(new ECGenParameterSpec("secp256r1"));
         var vapid = generator.generateKeyPair();
         var client = new WebPushClient(new ObjectMapper(), true, publicKey(vapid),
-                Base64.getUrlEncoder().withoutPadding().encodeToString(coordinate(((ECPrivateKey) vapid.getPrivate()).getS())), "mailto:care@example.com");
+                Base64.getUrlEncoder().withoutPadding().encodeToString(coordinate(((ECPrivateKey) vapid.getPrivate()).getS())), "mailto:care@example.com", new com.wellnessapp.service.SharedHttpClient());
         var device = new PushDevice();
         device.setWebEndpoint("https://web.push.apple.com/test");
         device.setWebP256dh(publicKey(generator.generateKeyPair()));

@@ -5,10 +5,15 @@ import com.wellnessapp.exception.NotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -43,9 +48,48 @@ public class MediaStorageService {
 
     public Resource load(String key) {
         validateKey(key);
+        var lengths = database.query("SELECT octet_length(content) FROM media_objects WHERE media_key = ?", (rs, row) -> rs.getLong(1), key);
+        if (lengths.isEmpty()) throw new NotFoundException("Photo not found");
+        if (lengths.getFirst() == 0) return new ByteArrayResource(new byte[0]);
+        return load(key, lengths.getFirst());
+    }
+
+    public Resource load(String key, long size) {
+        validateKey(key);
+        if (size <= 0) return load(key);
+        if (size > 256 * 1024) {
+            if (database.query("SELECT 1 FROM media_objects WHERE media_key = ?", (rs, row) -> rs.getInt(1), key).isEmpty())
+                throw new NotFoundException("Photo not found");
+            return new AbstractResource() {
+                @Override public String getDescription() { return "Private media"; }
+                @Override public String getFilename() { return key; }
+                @Override public long contentLength() { return size; }
+                @Override public InputStream getInputStream() throws IOException { return temporaryDownload(key); }
+            };
+        }
         var rows = database.query("SELECT content FROM media_objects WHERE media_key = ?", (rs, row) -> rs.getBytes(1), key);
         if (rows.isEmpty()) throw new NotFoundException("Photo not found");
         return new ByteArrayResource(rows.getFirst());
+    }
+
+    private InputStream temporaryDownload(String key) throws IOException {
+        // The database connection and driver buffer are released before a slow
+        // phone receives the file. The temporary file is removed on stream close,
+        // including aborted responses and range requests. Small photos stay fast.
+        var file = Files.createTempFile("mr-care-media-", ".tmp");
+        try {
+            database.query("SELECT content FROM media_objects WHERE media_key = ?", rs -> {
+                if (!rs.next()) throw new NotFoundException("Photo not found");
+                try (var input = rs.getBinaryStream(1); var output = Files.newOutputStream(file)) {
+                    input.transferTo(output);
+                } catch (IOException error) { throw new UncheckedIOException(error); }
+                return null;
+            }, key);
+            return Files.newInputStream(file, StandardOpenOption.READ, StandardOpenOption.DELETE_ON_CLOSE);
+        } catch (RuntimeException | IOException error) {
+            Files.deleteIfExists(file);
+            throw error;
+        }
     }
 
     public void deleteQuietly(String key) {

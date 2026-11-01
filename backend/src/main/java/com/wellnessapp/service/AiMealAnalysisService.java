@@ -18,6 +18,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 public class AiMealAnalysisService {
     private final GeminiFoodAnalysisClient gemini;
     private final java.util.concurrent.Semaphore imageSlots = new java.util.concurrent.Semaphore(2);
+    private final java.util.concurrent.Semaphore imageMemoryKiB = new java.util.concurrent.Semaphore(64 * 1024);
 
     public MealAnalysisResponse analyse(MultipartFile image, String category) {
         String normalized = category == null ? "meal" : category.strip().toLowerCase(Locale.ROOT);
@@ -33,6 +34,14 @@ public class AiMealAnalysisService {
         // Bound image copies and base64 payloads before allocating them on the small Railway heap.
         if (!imageSlots.tryAcquire()) throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
                 "Food photo analysis is busy. Please try again shortly.");
+        // Reserve room for the original, base64, JSON serialization and HTTP
+        // buffers. Two tiny photos can run together; two 10 MB photos cannot.
+        int reservation = (int) (((image.getSize() + 1023) / 1024) * 6 + 2048);
+        if (!imageMemoryKiB.tryAcquire(reservation)) {
+            imageSlots.release();
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "Food photo analysis is busy. Please try again shortly.");
+        }
         try {
             byte[] bytes = image.getBytes();
             if (!MediaStorageService.matchesSignature(bytes, contentType))
@@ -41,6 +50,7 @@ public class AiMealAnalysisService {
         } catch (IOException exception) {
             throw new ResponseStatusException(BAD_REQUEST, "Unable to read the uploaded image", exception);
         } finally {
+            imageMemoryKiB.release(reservation);
             imageSlots.release();
         }
     }

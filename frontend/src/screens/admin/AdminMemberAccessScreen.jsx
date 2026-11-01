@@ -152,7 +152,7 @@ export default function AdminMemberAccessScreen({ navigation }) {
             </View>
           </View>
           <Text style={styles.heroStatement}>A clear circle of care.</Text>
-          <Text style={styles.heroCopy}>Coaches only see assigned members. There is no five-member limit.</Text>
+          <Text style={styles.heroCopy}>Coaches only see assigned members.</Text>
           <View style={styles.heroMetrics}>
             <View style={styles.heroMetric}>
               <Text style={styles.heroMetricValue}>{overview.totalGrants}</Text>

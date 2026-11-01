@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
@@ -28,7 +27,9 @@ public class PasswordResetMailService {
     private final String from;
     private final String provider;
     private final String brevoApiKey;
-    private final RestClient brevoClient;
+    private RestClient brevoClient;
+    private final RestClient.Builder restClientBuilder;
+    private final SharedHttpClient transport;
 
     public PasswordResetMailService(
             ObjectProvider<JavaMailSender> mailSender,
@@ -36,19 +37,23 @@ public class PasswordResetMailService {
             @Value("${app.mail.from:}") String from,
             @Value("${app.mail.provider:smtp}") String provider,
             @Value("${app.mail.brevo-api-key:}") String brevoApiKey,
-            RestClient.Builder restClientBuilder) {
-        this.mailSender = mailSender.getIfAvailable();
+            RestClient.Builder restClientBuilder, SharedHttpClient transport) {
+        this.mailSender = enabled && provider != null && "smtp".equalsIgnoreCase(provider.trim()) ? mailSender.getIfAvailable() : null;
         this.enabled = enabled;
         this.from = from == null ? "" : from.trim();
         this.provider = provider == null ? "" : provider.trim().toLowerCase(Locale.ROOT);
         this.brevoApiKey = brevoApiKey == null ? "" : brevoApiKey.trim();
-        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
-        requestFactory.setReadTimeout(Duration.ofSeconds(10));
-        this.brevoClient = restClientBuilder
-                .requestFactory(requestFactory)
-                .baseUrl("https://api.brevo.com/v3")
-                .build();
+        this.restClientBuilder = restClientBuilder.clone();
+        this.transport = transport;
+    }
+
+    private synchronized RestClient brevoClient() {
+        if (brevoClient == null) {
+            var factory = new JdkClientHttpRequestFactory(transport.get());
+            factory.setReadTimeout(Duration.ofSeconds(10));
+            brevoClient = restClientBuilder.requestFactory(factory).baseUrl("https://api.brevo.com/v3").build();
+        }
+        return brevoClient;
     }
 
     public void ensureConfigured() {
@@ -103,7 +108,7 @@ public class PasswordResetMailService {
 
     private void sendWithBrevo(String recipient, String subject, String body) {
         try {
-            brevoClient.post()
+            brevoClient().post()
                     .uri("/smtp/email")
                     .header("api-key", brevoApiKey)
                     .contentType(MediaType.APPLICATION_JSON)

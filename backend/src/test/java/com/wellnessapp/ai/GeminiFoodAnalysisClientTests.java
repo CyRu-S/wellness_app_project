@@ -22,7 +22,7 @@ class GeminiFoodAnalysisClientTests {
 
     @BeforeEach void setup() {
         var builder = RestClient.builder();
-        client = new GeminiFoodAnalysisClient(mapper, builder);
+        client = new GeminiFoodAnalysisClient(mapper, builder, new com.wellnessapp.service.SharedHttpClient());
         server = MockRestServiceServer.bindTo(builder).build();
         ReflectionTestUtils.setField(client, "client", builder.build());
         ReflectionTestUtils.setField(client, "apiKey", "test-private-key");
