@@ -8,6 +8,8 @@ Do not publish the previous APK: it was built before the latest authentication a
 
 For the daily-care reset, delegated meal-plan access, runtime tuning variables, and admin diagnostics, see [the November 1 optimization and rollout notes](optimization-2026-11-01.md). Deploy the backend migration before the updated PWA.
 
+The subsequent [Railway memory verification report](railway-memory-verification-2026-11-01.md) documents the measured JVM profile, lazy shared provider transport, large-photo delivery, batched retention, and automatic memory logs. Check for a Railway Start Command override so the tested command in `backend/railway.toml` actually takes effect.
+
 Connect the repository's `main` branch and set the service root directory to `/backend`. Build with `mvn -B -DskipTests clean package` and use the start command in `backend/railway.toml` (192 MB heap with bounded native memory for a 512 MB service). Generate a public HTTPS service domain.
 
 Required Railway variables:

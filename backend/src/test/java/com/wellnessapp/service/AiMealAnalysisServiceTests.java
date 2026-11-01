@@ -8,6 +8,32 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AiMealAnalysisServiceTests {
+    @Test void largePhotosCannotAllocateTwoBase64RequestsAtOnceAndCapacityIsReleased() throws Exception {
+        var gemini = mock(GeminiFoodAnalysisClient.class);
+        var service = new AiMealAnalysisService(gemini);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        when(gemini.analyse(any(), anyString(), anyString())).thenAnswer(call -> {
+            entered.countDown(); assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS)); return null;
+        });
+        byte[] jpeg = {(byte) 255, (byte) 216, (byte) 255, 1};
+        var image = spy(new MockMultipartFile("image", "meal.jpg", "image/jpeg", jpeg));
+        var other = spy(new MockMultipartFile("image", "meal.jpg", "image/jpeg", jpeg));
+        doReturn(10L * 1024 * 1024).when(image).getSize();
+        doReturn(10L * 1024 * 1024).when(other).getSize();
+        try (var executor = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var first = executor.submit(() -> service.analyse(image, "meal"));
+            try {
+                assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals(503, assertThrows(ResponseStatusException.class, () -> service.analyse(other, "meal")).getStatusCode().value());
+                verify(other, never()).getBytes();
+            } finally { release.countDown(); }
+            first.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            service.analyse(other, "meal");
+            verify(other).getBytes();
+        }
+    }
+
     @Test void imageAllocationsAreBoundedAndBusyUploadsAreRejectedBeforeReadingBytes() throws Exception {
         var gemini = mock(GeminiFoodAnalysisClient.class); var service = new AiMealAnalysisService(gemini);
         var entered = new java.util.concurrent.CountDownLatch(2);

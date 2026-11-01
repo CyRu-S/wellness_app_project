@@ -241,7 +241,7 @@ export default function ManageMemberAccessScreen({ navigation, route }) {
 
           <View style={styles.boundaryNote}>
             <View style={styles.boundaryIcon}><Ionicons name="eye-outline" size={20} color={adminColors.deepTeal} /></View>
-            <Text style={styles.boundaryText}>Assign any number of members. There is no five-member limit; access remains restricted to the people selected here.</Text>
+            <Text style={styles.boundaryText}>Access is restricted to the members selected below.</Text>
           </View>
 
           {saveRequest.status === 'succeeded' && lastSavedViewerId === viewerId ? (

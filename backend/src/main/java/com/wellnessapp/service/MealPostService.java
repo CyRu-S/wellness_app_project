@@ -114,7 +114,7 @@ public class MealPostService {
             throw new NotFoundException("Meal photo not found");
         }
         return new MediaDownload(
-                mediaStorage.load(post.getMediaKey()), post.getMediaContentType(), post.getMediaOriginalName(), post.getMediaSize());
+                mediaStorage.load(post.getMediaKey(), post.getMediaSize()), post.getMediaContentType(), post.getMediaOriginalName(), post.getMediaSize());
     }
 
     @Transactional

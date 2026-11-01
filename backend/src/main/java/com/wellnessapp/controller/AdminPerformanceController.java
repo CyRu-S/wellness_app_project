@@ -16,6 +16,7 @@ import java.util.*;
 public class AdminPerformanceController {
     private final DataSource dataSource;
     private final CacheManager cacheManager;
+    private final com.wellnessapp.service.RuntimeMemoryMetrics runtimeMemory;
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> metrics() {
@@ -26,6 +27,7 @@ public class AdminPerformanceController {
         result.put("nonHeapUsedBytes", memory.getNonHeapMemoryUsage().getUsed());
         result.put("threads", ManagementFactory.getThreadMXBean().getThreadCount());
         result.put("uptimeMs", ManagementFactory.getRuntimeMXBean().getUptime());
+        result.putAll(runtimeMemory.snapshot());
         if (dataSource instanceof HikariDataSource pool && pool.getHikariPoolMXBean() != null) {
             var stats = pool.getHikariPoolMXBean();
             result.put("databasePool", Map.of("active", stats.getActiveConnections(), "idle", stats.getIdleConnections(),

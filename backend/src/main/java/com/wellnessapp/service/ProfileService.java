@@ -195,7 +195,7 @@ import java.time.Instant;
                 .filter(value -> value.getPhotoMediaKey() != null)
                 .orElseThrow(() -> new NotFoundException("Profile photo not found"));
         return new MediaDownload(
-                mediaStorage.load(profile.getPhotoMediaKey()),
+                mediaStorage.load(profile.getPhotoMediaKey(), profile.getPhotoSize() == null ? 0 : profile.getPhotoSize()),
                 profile.getPhotoContentType(),
                 profile.getPhotoOriginalName(),
                 profile.getPhotoSize() == null ? 0 : profile.getPhotoSize());

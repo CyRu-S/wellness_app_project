@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
@@ -22,17 +21,27 @@ import static org.springframework.http.HttpStatus.*;
 public class GeminiFoodAnalysisClient {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GeminiFoodAnalysisClient.class);
     private final ObjectMapper mapper;
-    private final RestClient client;
+    private RestClient client;
+    private final RestClient.Builder builder;
+    private final com.wellnessapp.service.SharedHttpClient transport;
     private final Semaphore inference = new Semaphore(4);
 
     @Value("${app.gemini.api-key:}") private String apiKey;
     @Value("${app.gemini.model:gemini-3.1-flash-lite}") private String model;
 
-    public GeminiFoodAnalysisClient(ObjectMapper mapper, RestClient.Builder builder) {
+    public GeminiFoodAnalysisClient(ObjectMapper mapper, RestClient.Builder builder, com.wellnessapp.service.SharedHttpClient transport) {
         this.mapper = mapper;
-        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
-        factory.setReadTimeout(Duration.ofSeconds(50));
-        this.client = builder.requestFactory(factory).build();
+        this.builder = builder.clone();
+        this.transport = transport;
+    }
+
+    private synchronized RestClient client() {
+        if (client == null) {
+            var factory = new JdkClientHttpRequestFactory(transport.get());
+            factory.setReadTimeout(Duration.ofSeconds(50));
+            client = builder.requestFactory(factory).build();
+        }
+        return client;
     }
 
     // One image, one request. Java scales nutrition to the estimated photographed portions.
@@ -74,7 +83,7 @@ public class GeminiFoodAnalysisClient {
                 "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema", schema(),
                     "candidateCount", 1, "maxOutputTokens", 768, "mediaResolution", "MEDIA_RESOLUTION_MEDIUM",
                     "thinkingConfig", Map.of("thinkingLevel", "MINIMAL", "includeThoughts", false)));
-            JsonNode response = client.post()
+            JsonNode response = client().post()
                 .uri("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent")
                 .header("x-goog-api-key", apiKey.strip()).contentType(MediaType.APPLICATION_JSON)
                 .body(body).retrieve().body(JsonNode.class);

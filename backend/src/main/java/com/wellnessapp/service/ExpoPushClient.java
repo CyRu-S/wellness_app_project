@@ -14,9 +14,9 @@ import java.util.*;
 public class ExpoPushClient {
     private final ObjectMapper json;
     private final String accessToken;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    public ExpoPushClient(ObjectMapper json, @Value("${app.push.expo-access-token:}") String accessToken) {
-        this.json = json; this.accessToken = accessToken;
+    private final SharedHttpClient transport;
+    public ExpoPushClient(ObjectMapper json, @Value("${app.push.expo-access-token:}") String accessToken, SharedHttpClient transport) {
+        this.json = json; this.accessToken = accessToken; this.transport = transport;
     }
     public static class ProviderException extends IOException {
         public final boolean retryable;
@@ -27,7 +27,7 @@ public class ExpoPushClient {
                 .timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json").header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
         if (!accessToken.isBlank()) builder.header("Authorization", "Bearer " + accessToken);
-        var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        var response = transport.get().send(builder.build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300)
             throw new ProviderException(response.statusCode() == 429 || response.statusCode() >= 500);
         var data = json.readTree(response.body()).path("data");
