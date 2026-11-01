@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.*;
 class MemberAccessFeatureIntegrationTests {
     @Autowired MemberAccessService memberAccess;
     @Autowired PlanService plans;
+    @Autowired NotificationService inbox;
     @Autowired ReminderService reminders;
     @Autowired AdminMemberJournalService journals;
     @Autowired MealPostService mealPosts;
@@ -90,6 +91,46 @@ class MemberAccessFeatureIntegrationTests {
         assertThat(restored.get("zDrinkActive")).isEqualTo(false);
         assertThat((List<?>) restored.get("items")).singleElement().satisfies(item ->
                 assertThat(((java.util.Map<?, ?>) item).get("name")).isEqualTo("Oats and fruit"));
+    }
+
+    @Test
+    void viewOnlyPlanDelegationCannotEditOrReadUnassignedMembersAndCanBeRevoked() {
+        User coach = user("user@mr-care.app");
+        User member = user("kavya.menon@example.com");
+        User other = user("rohan.das@example.com");
+        memberAccess.replaceAssignments("admin@mr-care.app", coach.getId(), new ReplaceMemberAccessRequest(List.of(member.getId())));
+        memberAccess.updatePlanPermission("admin@mr-care.app", coach.getId(), false, true);
+        assertThat(memberAccess.sharedMembers(coach.getEmail()).canViewPlans()).isTrue();
+        assertThat(plans.sharedMemberPlan(coach.getEmail(), member.getId()).get("canEdit")).isEqualTo(false);
+        assertThatThrownBy(() -> plans.sharedMemberPlan(coach.getEmail(), other.getId())).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> plans.convertToZDrink(coach.getEmail(), member.getId())).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> plans.revertZDrink(coach.getEmail(), member.getId())).isInstanceOf(NotFoundException.class);
+        var change = new com.wellnessapp.dto.plan.SaveMealPlanRequest("Unauthorized", List.of());
+        assertThatThrownBy(() -> plans.save(coach.getEmail(), member.getId(), change)).isInstanceOf(NotFoundException.class);
+        memberAccess.updatePlanPermission("admin@mr-care.app", coach.getId(), false, false);
+        assertThatThrownBy(() -> plans.sharedMemberPlan(coach.getEmail(), member.getId())).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void careQueueAndMemberNudgesExpireAtTheAppDayBoundary() {
+        User member = user("kavya.menon@example.com");
+        var start = LocalDate.now(clock.withZone(applicationZoneId)).atStartOfDay(applicationZoneId).toInstant();
+        var yesterday = missedEvents.saveAndFlush(MissedEvent.builder().user(member).sourceKey("old-care")
+                .itemType("Meals").itemTitle("Lunch check-in is overdue").missedAt(start.minusSeconds(1)).build());
+        var today = missedEvents.saveAndFlush(MissedEvent.builder().user(member).sourceKey("current-care")
+                .itemType("Meals").itemTitle("Lunch check-in is overdue").missedAt(start).build());
+        var product = missedEvents.saveAndFlush(MissedEvent.builder().user(member).sourceKey("product-care")
+                .itemType("Meals").itemTitle("Herbalife product check-in is overdue").missedAt(start).build());
+        assertThat(reminders.attention()).extracting(row -> row.get("id")).contains(today.getId(), product.getId()).doesNotContain(yesterday.getId());
+        assertThat(reminders.attention()).anySatisfy(row -> {
+            assertThat(row.get("id")).isEqualTo(product.getId());
+            assertThat(row.get("category")).isEqualTo("Herbalife product");
+        });
+        assertThatThrownBy(() -> reminders.nudge(yesterday.getId())).isInstanceOf(BadRequestException.class);
+        notifications.saveAndFlush(com.wellnessapp.entity.NotificationEvent.builder().user(member)
+                .sourceKey("yesterday-nudge").kind(com.wellnessapp.entity.PushDelivery.Kind.NUDGE).title("Old nudge")
+                .body("Old").scheduledAt(start.minusSeconds(1)).build());
+        assertThat(inbox.list(member.getEmail())).noneMatch(event -> "yesterday-nudge".equals(event.getSourceKey()));
     }
 
     @Test

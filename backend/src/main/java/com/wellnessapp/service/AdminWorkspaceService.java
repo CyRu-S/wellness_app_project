@@ -101,6 +101,7 @@ public class AdminWorkspaceService {
     }
 
     @Transactional(readOnly = true)
+    @org.springframework.cache.annotation.Cacheable(cacheNames = "workspace", key = "#root.target.applicationDay()", sync = true)
     public Map<String, Object> workspace() {
         var active = users.findByRoleAndStatusOrderByFullName(User.Role.USER, User.Status.ACTIVE);
         var memberPlans = plans.memberPlans(active.stream().map(User::getId).toList());
@@ -171,6 +172,8 @@ public class AdminWorkspaceService {
                 "leaderboard", leaderboards.rows(null),
                 "mealInsights", Map.of("selectedRange", "TODAY", "ranges", ranges, "mealTypes", mealTypes, "missingMembers", missing));
     }
+
+    public LocalDate applicationDay() { return LocalDate.now(clock.withZone(applicationZoneId)); }
 
     private long loggedCount(List<MealRepository.Summary> plannedMeals, List<MealPostRepository.Summary> mealPosts) {
         return plannedMeals.stream().filter(MealRepository.Summary::isConsumed).count()

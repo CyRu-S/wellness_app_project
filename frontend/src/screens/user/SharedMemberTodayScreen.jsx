@@ -50,9 +50,10 @@ export default function SharedMemberTodayScreen({ navigation, route }) {
   const payload = access.sharedToday;
   const journal = access.sharedJournal;
   const [section, setSection] = useState('Today');
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const nudge = access.sharedNudge || { status: 'idle' };
   const canAssignPlans = Boolean(access.sharedMembers?.canAssignPlans ?? access.shared?.canAssignPlans);
+  const canViewPlans = canAssignPlans || Boolean(access.sharedMembers?.canViewPlans ?? access.shared?.canViewPlans);
   const today = useMemo(() => {
     if (!payload) return null;
     if (payload.byMemberId) return payload.byMemberId[memberId] || null;
@@ -120,11 +121,11 @@ export default function SharedMemberTodayScreen({ navigation, route }) {
       >
         <BackHeader navigation={navigation} canAssignPlans={canAssignPlans} />
         <View style={styles.sections}>
-          {[detailSections[0], ...(canAssignPlans ? ['Plan'] : []), ...detailSections.slice(1)].map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: section === item }} onPress={() => setSection(item)} style={[styles.section, section === item && styles.sectionActive]}><Text style={[styles.sectionText, section === item && styles.sectionTextActive]}>{item}</Text></Pressable>)}
+          {[detailSections[0], ...(canViewPlans ? ['Plan'] : []), ...detailSections.slice(1)].map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: section === item }} onPress={() => setSection(item)} style={[styles.section, section === item && styles.sectionActive]}><Text style={[styles.sectionText, section === item && styles.sectionTextActive]}>{item}</Text></Pressable>)}
         </View>
         {section === 'Today' ? <MemberTodaySnapshot snapshot={today} token={token} onOpenPhoto={openPhoto} showAccessNote /> : null}
-        {section === 'Plan' ? <SharedPlanAccess memberName={memberName} onOpen={() => navigation.navigate('SharedPlanEditor', { memberId, memberName })} /> : null}
-        {section === 'Nudges' ? <SharedNudges memberName={memberName} options={today?.nudges || []} now={now} token={token} onMember={() => setSection('Today')} nudge={nudgeForMember ? nudge : null} onSend={sendNudge} /> : null}
+        {section === 'Plan' ? <SharedPlanAccess canEdit={canAssignPlans} memberName={memberName} onOpen={() => navigation.navigate('SharedPlanEditor', { memberId, memberName })} /> : null}
+        {section === 'Nudges' ? <SharedNudges memberName={memberName} options={(today?.nudges || []).filter((item) => !item.expiresAt || Date.parse(item.expiresAt) > now)} now={now} token={token} onMember={() => setSection('Today')} nudge={nudgeForMember ? nudge : null} onSend={sendNudge} /> : null}
         {section === 'History' ? <SharedHistory days={journal?.history || []} retentionDays={journal?.retentionDays || 21} onOpenPhoto={openPhoto} /> : null}
         {section === 'Reports' ? <SharedReports reports={journal?.healthReports || []} memberName={today?.member?.name || fallbackName} /> : null}
       </ScrollView>
@@ -133,14 +134,14 @@ export default function SharedMemberTodayScreen({ navigation, route }) {
   );
 }
 
-function SharedPlanAccess({ memberName, onOpen }) {
+function SharedPlanAccess({ memberName, onOpen, canEdit }) {
   return <View style={styles.detailSection}>
     <Text style={styles.detailEyebrow}>DIET PLAN ACCESS</Text>
-    <Text style={styles.detailTitle}>Manage {memberName}’s plan</Text>
-    <Text style={styles.detailCopy}>Your admin enabled plan assignment for the members shared with you.</Text>
+    <Text style={styles.detailTitle}>{canEdit ? 'Manage' : 'View'} {memberName}’s plan</Text>
+    <Text style={styles.detailCopy}>{canEdit ? 'Your admin enabled plan editing for the members shared with you.' : 'Your admin enabled viewing of meal plans for the members shared with you.'}</Text>
     <View style={styles.planAccessPanel}>
       <View style={styles.planAccessIcon}><Ionicons name="nutrition-outline" size={25} color={colors.tealDark} /></View>
-      <View style={styles.planAccessCopy}><Text style={styles.planAccessTitle}>Recurring diet schedule</Text><Text style={styles.planAccessText}>Edit meals and habits, switch to Z-Drink Day, or restore the previous plan.</Text></View>
+      <View style={styles.planAccessCopy}><Text style={styles.planAccessTitle}>Recurring diet schedule</Text><Text style={styles.planAccessText}>{canEdit ? 'Edit meals and habits, switch to Z-Drink Day, or restore the previous plan.' : 'View the assigned meals, habits, and scheduled times.'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel={`Manage ${memberName}'s diet plan`} onPress={onOpen} style={styles.planAccessButton}><Ionicons name="arrow-forward" size={19} color={colors.white} /></Pressable>
     </View>
   </View>;

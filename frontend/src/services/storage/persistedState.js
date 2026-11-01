@@ -6,6 +6,8 @@ let timer;
 let generation = 0;
 let pendingSave = Promise.resolve();
 let persistenceReady = false;
+const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+const appDay = () => dayFormatter.format(new Date(Date.now()));
 
 export function beginPersistedStateWrites() { persistenceReady = true; }
 
@@ -50,7 +52,7 @@ export async function readPersistedState(token, userId) {
   try {
     const snapshot = await readEncryptedJson(await snapshotKey(token));
     if (String(snapshot?.userId) !== String(userId) || !snapshot?.data) return null;
-    if (snapshot.savedOn === new Date().toDateString()) return snapshot.data;
+    if (snapshot.savedOn === appDay()) return snapshot.data;
     // Yesterday's completion and meal schedule must never masquerade as today's.
     return {
       profile: snapshot.data.profile,
@@ -68,7 +70,7 @@ export function schedulePersistedState(state) {
   const started = generation;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const snapshot = { userId, savedOn: new Date().toDateString(), data: snapshotData(state) };
+    const snapshot = { userId, savedOn: appDay(), data: snapshotData(state) };
     pendingSave = pendingSave.then(async () => {
       if (started !== generation) return;
       await writeEncryptedJson(await snapshotKey(token), snapshot);

@@ -3,6 +3,42 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadModule, deferred } from './loadModule.js';
 
+test('a fresh cached daily response becomes unavailable at Kolkata midnight', async () => {
+  let now = Date.parse('2026-11-01T18:29:59Z');
+  class Clock extends Date { static now() { return now; } }
+  const disk = new Map();
+  const cache = loadModule('../src/services/api/responseCache.js', {
+    'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA256' }, digestStringAsync: async (_, value) => value },
+    '../storage/encryptedStorage': {
+      readEncryptedJson: async (key) => disk.get(key),
+      writeEncryptedJson: async (key, value) => disk.set(key, value),
+      removeEncryptedPrefix: async () => {}, clearEncryptedData: async () => {},
+    },
+  }, { Date: Clock });
+  await cache.saveCachedResponse('/admin/attention', 'Bearer a', [{ id: 1 }], cache.cacheVersion());
+  assert.equal((await cache.readCachedResponse('/admin/attention', 'Bearer a')).hit, true);
+  now += 2000;
+  assert.equal((await cache.readCachedResponse('/admin/attention', 'Bearer a')).hit, false);
+});
+
+test('the PWA shares simultaneous network-only reads and keeps page invalidation scoped', async () => {
+  const read = deferred();
+  let fetches = 0;
+  const cache = { cacheVersion: () => 0, invalidateCachedResponses() {},
+    readCachedResponse: async () => ({ hit: false }), saveCachedResponse: async () => {} };
+  const client = loadModule('../src/services/api/client.web.js', { './responseCache': cache }, {
+    fetch: async () => { fetches++; await read.promise; return { ok: true, status: 200, text: async () => '{"ok":true}' }; },
+  });
+  const options = { headers: { Authorization: 'Bearer a' }, cachePolicy: 'network-only' };
+  const first = client.request('/admin/attention', options);
+  client.refreshPageResponses(['/profile']);
+  const second = client.request('/admin/attention', options);
+  assert.equal(first, second);
+  read.resolve();
+  await Promise.all([first, second]);
+  assert.equal(fetches, 1);
+});
+
 test('API responses survive a cold start, stay account-scoped, become stale, and clear on sign-out', async () => {
   const disk = new Map();
   let now = 1000000;

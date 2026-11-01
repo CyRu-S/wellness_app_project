@@ -15,14 +15,11 @@ export default function ProtectedImage({ source, onError, ...props }) {
     if (!protectedRemote) return undefined;
     const controller = new AbortController();
     let objectUrl;
-    const download = Platform.OS === 'web'
-      ? fetch(uri, { headers: { Authorization: authorization }, signal: controller.signal })
-        .then((response) => { if (!response.ok) throw new Error('Photo unavailable'); return response.blob(); })
-        .then((blob) => {
-          objectUrl = URL.createObjectURL(blob);
-          return { uri: objectUrl };
-        })
-      : cachedProtectedImage(uri, authorization);
+    const download = cachedProtectedImage(uri, authorization).then((image) => {
+      if (Platform.OS === 'web') objectUrl = image.uri;
+      if (controller.signal.aborted && objectUrl) URL.revokeObjectURL(objectUrl);
+      return image;
+    });
     download
       .then((image) => {
         if (controller.signal.aborted) {

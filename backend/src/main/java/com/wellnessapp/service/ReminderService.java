@@ -39,6 +39,7 @@ public class ReminderService {
 
     public void refresh() {
         var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        transaction.executeWithoutResult(status -> missed.resolveBefore(todayStart()));
         for (var user : users.findByRoleAndStatusOrderByFullName(User.Role.USER, User.Status.ACTIVE).stream().sorted(Comparator.comparing(User::getId)).toList()) {
             try {
                 // Release this member's lock before processing the next member.
@@ -55,9 +56,8 @@ public class ReminderService {
             if (user.getStatus() != User.Status.ACTIVE) return;
             plans.ensureDailyMeals(user.getId());
             adherence.ensureToday(memberId);
-            var today = LocalDate.now(clock.withZone(applicationZoneId));
+            var today = clock.instant().atZone(applicationZoneId).toLocalDate();
             var dueMeals = new ArrayList<Meal>();
-            dueMeals.addAll(meals.findByUserIdAndMealDateOrderByMealTime(user.getId(), today.minusDays(1)));
             dueMeals.addAll(meals.findByUserIdAndMealDateOrderByMealTime(user.getId(), today));
             for (var meal : dueMeals) {
                 String key = "meal-" + meal.getId();
@@ -78,7 +78,7 @@ public class ReminderService {
                 }
                 if (!clock.instant().isBefore(due)) {
                     var attention = missed.findBySourceKey(key).orElseGet(() -> missed.save(MissedEvent.builder().user(user).sourceKey(key)
-                            .itemType("Meals").itemTitle(meal.getType() + " check-in is overdue").missedAt(due).build()));
+                            .itemType(careMealCategory(meal.getType())).itemTitle(meal.getType() + " check-in is overdue").missedAt(due).build()));
                     queueMissedNotice(user, attention, due, meal.getName() + " has not been posted. Open Log to add your meal photo.");
                 }
             }
@@ -116,7 +116,7 @@ public class ReminderService {
                 users.save(user);
             }
             // A daily goal is assessed at the configured local deadline, never early in the day.
-            for (var day : List.of(today.minusDays(1), today)) {
+            for (var day : List.of(today)) {
                 var deadline = day.atTime(LocalTime.parse(hydrationDeadline)).atZone(applicationZoneId).toInstant();
                 if (!clock.instant().isAfter(deadline)) continue;
                 var profile = profiles.findByUserId(user.getId()).orElse(null);
@@ -153,7 +153,7 @@ public class ReminderService {
     }
 
     private void resolveCompletedMeals() {
-        var events = missed.findByResolvedFalseOrderByMissedAtDesc().stream()
+        var events = missed.findByResolvedFalseAndMissedAtGreaterThanEqualAndMissedAtLessThanOrderByMissedAtDesc(todayStart(), tomorrowStart()).stream()
                 .filter(event -> event.getSourceKey() != null && event.getSourceKey().matches("meal-\\d+")).toList();
         if (events.isEmpty()) return;
         var ids = events.stream().map(event -> Long.parseLong(event.getSourceKey().substring(5))).toList();
@@ -164,12 +164,12 @@ public class ReminderService {
     }
 
     @Transactional(readOnly = true) public List<Map<String, Object>> attention() {
-        return attentionRows(missed.findByResolvedFalseOrderByMissedAtDesc());
+        return attentionRows(missed.findByResolvedFalseAndMissedAtGreaterThanEqualAndMissedAtLessThanOrderByMissedAtDesc(todayStart(), tomorrowStart()));
     }
 
     @Transactional(readOnly = true) public List<Map<String, Object>> sharedAttention(String viewerEmail, Long memberId) {
         requireSharedCoach(viewerEmail, memberId);
-        return attentionRows(missed.findByUserIdAndResolvedFalseOrderByMissedAtDesc(memberId));
+        return attentionRows(missed.findByUserIdAndResolvedFalseAndMissedAtGreaterThanEqualAndMissedAtLessThanOrderByMissedAtDesc(memberId, todayStart(), tomorrowStart()));
     }
 
     private void requireSharedCoach(String viewerEmail, Long memberId) {
@@ -191,10 +191,11 @@ public class ReminderService {
 
     private List<Map<String, Object>> attentionRows(List<MissedEvent> events) {
         Map<Long, Instant> recentMemberNudges = recentMemberNudges();
-        return incompleteItems(events).stream().filter(e -> e.getUser().getStatus() == User.Status.ACTIVE).map(e -> {
+        return incompleteItems(events).stream().filter(this::currentCareItem).filter(e -> e.getUser().getStatus() == User.Status.ACTIVE).map(e -> {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", e.getId()); row.put("memberId", e.getUser().getId()); row.put("memberName", e.getUser().getFullName());
-            row.put("initials", AdminWorkspaceService.initials(e.getUser().getFullName())); row.put("category", e.getItemType()); row.put("title", e.getItemTitle());
+            row.put("initials", AdminWorkspaceService.initials(e.getUser().getFullName())); row.put("category", careCategory(e)); row.put("title", e.getItemTitle());
+            row.put("expiresAt", tomorrowStart());
             row.put("missedAt", e.getMissedAt().atZone(applicationZoneId).format(java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a")));
             row.put("severity", e.getMissedAt().isBefore(clock.instant().minusSeconds(10800)) ? "HIGH" : "MEDIUM");
             Instant lastSentAt = recentMemberNudges.get(e.getUser().getId());
@@ -285,7 +286,7 @@ public class ReminderService {
         entities.refresh(lockedMember);
         if (lockedMember.getStatus() != User.Status.ACTIVE)
             throw new com.wellnessapp.exception.BadRequestException("This member is no longer active. Refresh the view.");
-        if (item != null && incompleteItems(List.of(item)).isEmpty())
+        if (item != null && (!currentCareItem(item) || incompleteItems(List.of(item)).isEmpty()))
             throw new com.wellnessapp.exception.BadRequestException("This item is already completed or resolved. Refresh the view.");
         Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         Instant previous = lockedMember.getLastNudgedAt();
@@ -395,6 +396,31 @@ public class ReminderService {
             return "Take your scheduled " + item.toLowerCase(Locale.ROOT) + " and post the check-in.";
         }
         return "Complete " + item + ".";
+    }
+
+    private Instant todayStart() {
+        return clock.instant().atZone(applicationZoneId).toLocalDate().atStartOfDay(applicationZoneId).toInstant();
+    }
+
+    private Instant tomorrowStart() {
+        return clock.instant().atZone(applicationZoneId).toLocalDate().plusDays(1).atStartOfDay(applicationZoneId).toInstant();
+    }
+
+    static String careMealCategory(String type) {
+        String normalized = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+        if (normalized.contains("herbalife") || normalized.contains("supplement")) return "Herbalife product";
+        if (normalized.contains("shake")) return "Shakes";
+        return "Meals";
+    }
+
+    private String careCategory(MissedEvent event) {
+        if (!"Meals".equalsIgnoreCase(event.getItemType())) return event.getItemType();
+        return careMealCategory(event.getItemTitle().replaceFirst("(?i) check-in is overdue$", ""));
+    }
+
+    private boolean currentCareItem(MissedEvent event) {
+        return !event.isResolved() && !event.getMissedAt().isBefore(todayStart())
+                && event.getMissedAt().isBefore(tomorrowStart()) && careCategory(event) != null;
     }
 
     private String firstName(User user) {

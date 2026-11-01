@@ -40,7 +40,7 @@ public class PushQueueService {
     @Transactional
     public void enqueue(NotificationEvent event, PushDelivery.Kind kind, Instant expiresAt) {
         event.setKind(kind);
-        updates.changedAfterCommit();
+        updates.changedAfterCommit(event.getUser().getEmail());
         if (event.getUser().getStatus() != User.Status.ACTIVE || !allowed(event.getUser().getId(), kind)) return;
         for (var device : devices.findByUserIdAndEnabledTrue(event.getUser().getId())) {
             enqueueForDevice(event, device, kind, expiresAt);

@@ -13,6 +13,16 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Small invalidation signals only; account data still uses authorized REST reads. */
 @Service
 public class LiveUpdateService {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.cache.CacheManager readCaches;
+
+    private void invalidateReadCaches() {
+        if (readCaches != null) for (String name : readCaches.getCacheNames()) {
+            var cache = readCaches.getCache(name);
+            if (cache != null) cache.clear();
+        }
+    }
+
     private record Client(String account, SseEmitter emitter) {}
     private final Map<UUID, Client> clients = new ConcurrentHashMap<>();
     private final AtomicLong revision = new AtomicLong(System.currentTimeMillis());
@@ -43,13 +53,31 @@ public class LiveUpdateService {
     }
 
     public void changed() {
+        invalidateReadCaches();
         revision.incrementAndGet();
         if (clients.isEmpty()) return;
         if (pending.compareAndSet(false, true)) executor.schedule(() -> {
             pending.set(false);
             var event = SseEmitter.event().name("changed").data(Long.toString(revision.get()));
             clients.forEach((id, client) -> send(id, client, event));
-        }, 250, TimeUnit.MILLISECONDS);
+        }, 1500, TimeUnit.MILLISECONDS);
+    }
+
+    public void changedAfterCommit(String account) {
+        Runnable signal = () -> {
+            invalidateReadCaches();
+            long next = revision.incrementAndGet();
+            clients.forEach((id, client) -> {
+                if (client.account().equalsIgnoreCase(account)) send(id, client,
+                        SseEmitter.event().name("changed").data(Long.toString(next)));
+            });
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { signal.run(); }
+                    });
+        } else signal.run();
     }
 
     public void changedAfterCommit() {

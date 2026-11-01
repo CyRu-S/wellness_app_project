@@ -103,8 +103,16 @@ public class PlanService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> sharedMemberPlan(String actorEmail, Long memberId) {
-        authorizePlanManager(actorEmail, memberId);
-        return memberPlan(memberId);
+        users.findById(memberId).filter(user -> user.getRole() == User.Role.USER && user.getStatus() == User.Status.ACTIVE)
+                .orElseThrow(() -> new NotFoundException("Member not found"));
+        User actor = users.findByEmailIgnoreCase(actorEmail).orElseThrow(() -> new NotFoundException("Account not found"));
+        if (actor.getStatus() != User.Status.ACTIVE
+                || (actor.getRole() != User.Role.ADMIN && (!(actor.isCanViewPlans() || actor.isCanAssignPlans())
+                || !grants.existsByViewerIdAndSubjectId(actor.getId(), memberId))))
+            throw new NotFoundException("Member not found");
+        Map<String, Object> result = new LinkedHashMap<>(memberPlan(memberId));
+        result.put("canEdit", actor.getRole() == User.Role.ADMIN || actor.isCanAssignPlans());
+        return result;
     }
 
     @Transactional

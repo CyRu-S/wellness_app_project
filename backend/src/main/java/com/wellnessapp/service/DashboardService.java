@@ -23,7 +23,6 @@ public class DashboardService {
     @org.springframework.transaction.annotation.Transactional
     public DashboardResponse get(String email) {
         User user = users.findByEmailIgnoreCase(email).orElseThrow();
-        user.setLastSeenAt(clock.instant()); users.save(user);
         LocalDate date = LocalDate.now(clock.withZone(applicationZoneId));
         int waterGoalMl = profiles.findByUserId(user.getId())
                 .map(profile -> profile.getWaterGoalMl() == null ? DEFAULT_WATER_GOAL_ML : profile.getWaterGoalMl())

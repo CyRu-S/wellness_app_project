@@ -31,8 +31,9 @@ function start(token) {
         if (!['ready', 'changed'].includes(event) || !revision) continue;
         state.failures = 0;
         if (state.revision !== revision) {
+          const initialReady = event === 'ready' && state.revision === null;
           state.revision = revision;
-          state.listeners.forEach((listener) => listener());
+          if (!initialReady) state.listeners.forEach((listener) => listener());
         }
       }
       // Server rotates streams after five minutes. Also bound retained XHR text

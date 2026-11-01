@@ -16,6 +16,8 @@ export default function useLiveSync() {
     let stopped = false;
     let busy = false;
     let unsubscribe = null;
+    const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+    let lastDay = dayFormatter.format(new Date());
     const active = () => (!AppState.currentState || AppState.currentState === 'active')
       && (typeof document === 'undefined' || !document.hidden);
     const notifications = () => {
@@ -30,6 +32,8 @@ export default function useLiveSync() {
     const heartbeat = async () => {
       if (stopped || busy || (AppState.currentState && AppState.currentState !== 'active')
         || (typeof document !== 'undefined' && document.hidden)) return;
+      const today = dayFormatter.format(new Date());
+      if (today !== lastDay) { lastDay = today; notifications(); }
       busy = true;
       try { await request('/presence', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); }
       catch { /* The next foreground heartbeat retries after an outage. */ }

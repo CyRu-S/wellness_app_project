@@ -85,12 +85,12 @@ public class MemberAccessService {
     @Transactional
     public SharedMembersResponse sharedMembers(String viewerEmail) {
         User viewer = user(viewerEmail, "Account not found");
-        if (!isEligible(viewer)) return new SharedMembersResponse(0, false, List.of());
+        if (!isEligible(viewer)) return new SharedMembersResponse(0, false, false, List.of());
 
         List<User> subjects = grants.findByViewerIdOrderBySubjectFullName(viewer.getId()).stream()
                 .map(MemberAccessGrant::getSubject).filter(this::isEligible).toList();
         List<SharedMembersResponse.SharedMemberSummary> members = sharedSummaries(subjects);
-        return new SharedMembersResponse(members.size(), viewer.isCanAssignPlans(), members);
+        return new SharedMembersResponse(members.size(), viewer.isCanAssignPlans(), viewer.isCanViewPlans() || viewer.isCanAssignPlans(), members);
     }
 
     private List<SharedMembersResponse.SharedMemberSummary> sharedSummaries(List<User> subjects) {
@@ -145,8 +145,13 @@ public class MemberAccessService {
     }
 
     @Transactional
+    public AdminMemberAccessResponse.ViewerAccess updatePlanPermission(String adminEmail, Long viewerId, boolean canAssignPlans) {
+        return updatePlanPermission(adminEmail, viewerId, canAssignPlans, null);
+    }
+
+    @Transactional
     public AdminMemberAccessResponse.ViewerAccess updatePlanPermission(
-            String adminEmail, Long viewerId, boolean canAssignPlans) {
+            String adminEmail, Long viewerId, boolean canAssignPlans, Boolean canViewPlans) {
         User admin = user(adminEmail, "Administrator not found");
         if (admin.getRole() != User.Role.ADMIN || admin.getStatus() != User.Status.ACTIVE) {
             throw new NotFoundException("Administrator not found");
@@ -154,13 +159,14 @@ public class MemberAccessService {
         User viewer = users.lockById(viewerId).filter(this::isEligible)
                 .orElseThrow(() -> new NotFoundException("Coach not found"));
         viewer.setCanAssignPlans(canAssignPlans);
+        if (canViewPlans != null) viewer.setCanViewPlans(canViewPlans);
         users.save(viewer);
         List<MemberAccessGrant> assigned = grants.findByViewerIdOrderBySubjectFullName(viewerId);
         notices.notify(viewer, PushDelivery.Kind.ACCESS, "plan-access-" + UUID.randomUUID(),
-                canAssignPlans ? "Diet plan access enabled" : "Diet plan access removed",
-                canAssignPlans
-                        ? "Your admin has enabled diet plan assignment for your shared members."
-                        : "Your admin has removed diet plan assignment access. Shared progress remains available.");
+                "Meal plan permissions updated",
+                canAssignPlans ? "Your admin enabled meal plan editing for your assigned members."
+                        : viewer.isCanViewPlans() ? "Your admin enabled view-only meal plan access for your assigned members."
+                        : "Your admin removed meal plan access. Shared progress remains available.");
         return viewerResponse(viewer, assigned);
     }
 
@@ -358,7 +364,7 @@ public class MemberAccessService {
                 .toList();
         Instant lastGrantedAt = assigned.stream().map(MemberAccessGrant::getGrantedAt)
                 .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
-        return new AdminMemberAccessResponse.ViewerAccess(viewer.getId(), viewer.getFullName(), viewer.isCanAssignPlans(), members.size(), members, lastGrantedAt);
+        return new AdminMemberAccessResponse.ViewerAccess(viewer.getId(), viewer.getFullName(), viewer.isCanAssignPlans(), viewer.isCanViewPlans() || viewer.isCanAssignPlans(), members.size(), members, lastGrantedAt);
     }
 
     private List<User> eligibleMembers() {

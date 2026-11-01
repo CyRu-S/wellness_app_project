@@ -121,10 +121,10 @@ export default function ManageMemberAccessScreen({ navigation, route }) {
     }
   };
 
-  const togglePlanPermission = async () => {
+  const togglePlanPermission = async (viewOnly = false) => {
     if (!viewer || permissionRequest.status === 'loading') return;
     try {
-      await dispatch(updateCoachPlanPermission({ viewerId, canAssignPlans: !viewer.canAssignPlans })).unwrap();
+      await dispatch(updateCoachPlanPermission({ viewerId, canAssignPlans: viewOnly ? false : !viewer.canAssignPlans, canViewPlans: viewOnly ? !viewer.canViewPlans : viewer.canViewPlans })).unwrap();
     } catch {
       // The inline permission notice keeps this action recoverable.
     }
@@ -196,10 +196,30 @@ export default function ManageMemberAccessScreen({ navigation, route }) {
 
           <Pressable
             accessibilityRole="switch"
-            accessibilityState={{ checked: Boolean(viewer.canAssignPlans), disabled: permissionRequest.status === 'loading' }}
-            accessibilityLabel={`Allow ${viewer.name} to assign diet plans`}
+            accessibilityState={{ checked: Boolean(viewer.canViewPlans), disabled: permissionRequest.status === 'loading' }}
+            accessibilityLabel={`Allow ${viewer.name} to view meal plans`}
             disabled={permissionRequest.status === 'loading'}
-            onPress={togglePlanPermission}
+            onPress={() => togglePlanPermission(true)}
+            style={({ pressed }) => [styles.planPermission, viewer.canViewPlans && styles.planPermissionEnabled, pressed && styles.pressed]}
+          >
+            <View style={[styles.planPermissionIcon, viewer.canViewPlans && styles.planPermissionIconEnabled]}>
+              <Ionicons name="nutrition-outline" size={21} color={viewer.canViewPlans ? adminColors.white : adminColors.deepTeal} />
+            </View>
+            <View style={styles.planPermissionCopy}>
+              <Text style={styles.planPermissionLabel}>VIEW MEAL PLANS</Text>
+              <Text style={styles.planPermissionTitle}>{viewer.canViewPlans ? 'Can view meal plans' : 'Meal plan viewing disabled'}</Text>
+              <Text style={styles.planPermissionText}>Applies only to members selected below.</Text>
+            </View>
+            {permissionRequest.status === 'loading' ? <ActivityIndicator color={adminColors.teal} /> : (
+              <View style={[styles.switchTrack, viewer.canViewPlans && styles.switchTrackEnabled]}><View style={[styles.switchThumb, viewer.canViewPlans && styles.switchThumbEnabled]} /></View>
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: Boolean(viewer.canAssignPlans), disabled: permissionRequest.status === 'loading' }}
+            accessibilityLabel={`Allow ${viewer.name} to edit meal plans`}
+            disabled={permissionRequest.status === 'loading'}
+            onPress={() => togglePlanPermission()}
             style={({ pressed }) => [styles.planPermission, viewer.canAssignPlans && styles.planPermissionEnabled, pressed && styles.pressed]}
           >
             <View style={[styles.planPermissionIcon, viewer.canAssignPlans && styles.planPermissionIconEnabled]}>
@@ -207,7 +227,7 @@ export default function ManageMemberAccessScreen({ navigation, route }) {
             </View>
             <View style={styles.planPermissionCopy}>
               <Text style={styles.planPermissionLabel}>DIET PLAN PERMISSION</Text>
-              <Text style={styles.planPermissionTitle}>{viewer.canAssignPlans ? 'Coach can assign plans' : 'Progress access only'}</Text>
+              <Text style={styles.planPermissionTitle}>{viewer.canAssignPlans ? 'Can edit meal plans' : 'Meal plan editing disabled'}</Text>
               <Text style={styles.planPermissionText}>Applies only to members selected below.</Text>
             </View>
             {permissionRequest.status === 'loading' ? <ActivityIndicator color={adminColors.teal} /> : (

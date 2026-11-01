@@ -33,6 +33,6 @@ public class AdminMemberAccessController {
             Authentication authentication,
             @PathVariable Long viewerId,
             @Valid @RequestBody UpdateCoachPlanPermissionRequest request) {
-        return memberAccess.updatePlanPermission(authentication.getName(), viewerId, request.canAssignPlans());
+        return memberAccess.updatePlanPermission(authentication.getName(), viewerId, request.canAssignPlans(), request.canViewPlans());
     }
 }
