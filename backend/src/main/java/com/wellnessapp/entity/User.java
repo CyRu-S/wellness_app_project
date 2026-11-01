@@ -43,5 +43,7 @@ public class User {
     @Builder.Default
     @Column(name = "can_assign_plans", nullable = false)
     private boolean canAssignPlans = false;
+    @Column(name = "can_view_plans", nullable = false)
+    private boolean canViewPlans;
 }
 

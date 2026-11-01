@@ -17,7 +17,7 @@ import {
 } from '../../store/slices/adminSlice';
 import { adminColors, adminFonts, adminRadius, adminShadow } from '../../theme/admin';
 
-const defaultFilters = ['Meals', 'Hydration', 'Activity', 'Supplements', 'Mindfulness', 'Sleep', 'Follow-up'];
+const defaultFilters = ['Lunch', 'Herbalife product', 'Shakes', 'Hydration', 'Activity', 'Supplements', 'Mindfulness', 'Sleep', 'Follow-up'];
 const saveAttention = async (dispatch, action, title = 'Attention updated') => {
   try {
     const result = await dispatch(action).unwrap();
@@ -63,26 +63,26 @@ export default function AdminAttentionScreen({ navigation }) {
   const members = useSelector(selectAdminMembers);
   const token = useSelector((state) => state.auth.token);
   const [filter, setFilter] = useState('All');
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const initialTimer = setTimeout(() => setNow(Date.now()), 0);
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => { clearTimeout(initialTimer); clearInterval(timer); };
   }, []);
   const allOpenItems = useMemo(() => attention
-    .filter((item) => item.status !== 'RESOLVED')
-    .map((item) => ({ ...item, profileImageUrl: members.find((member) => String(member.id) === String(item.memberId))?.profileImageUrl })), [attention, members]);
+    .filter((item) => item.status !== 'RESOLVED' && (!item.expiresAt || Date.parse(item.expiresAt) > now))
+    .map((item) => ({ ...item, profileImageUrl: members.find((member) => String(member.id) === String(item.memberId))?.profileImageUrl })), [attention, members, now]);
   const openItems = useMemo(
-    () => allOpenItems.filter((item) => filter === 'All' || item.category === filter),
+    () => allOpenItems.filter((item) => filter === 'All' || (filter === 'Lunch' ? item.category === 'Meals' && /lunch/i.test(item.title) : item.category === filter)),
     [allOpenItems, filter],
   );
   const actNow = openItems.filter((item) => item.severity === 'HIGH');
   const watch = openItems.filter((item) => item.severity !== 'HIGH');
-  const priorityOpen = attention.filter((item) => item.severity === 'HIGH' && item.status === 'OPEN' && item.category !== 'Hydration').length;
+  const priorityOpen = allOpenItems.filter((item) => item.severity === 'HIGH' && item.status === 'OPEN' && item.category !== 'Hydration').length;
   const nudgedCount = allOpenItems.filter((item) => item.status === 'NUDGED').length;
   const needsAttentionCount = allOpenItems.filter((item) => item.status === 'OPEN').length;
-  const filters = useMemo(() => ['All', ...defaultFilters.filter((category) => allOpenItems.some((item) => item.category === category)),
-    ...allOpenItems.map((item) => item.category).filter((category, index, values) => category && !defaultFilters.includes(category) && values.indexOf(category) === index)], [allOpenItems]);
+  const filters = useMemo(() => ['All', ...defaultFilters.filter((category) => ['Lunch', 'Herbalife product'].includes(category) || allOpenItems.some((item) => category === 'Lunch' ? item.category === 'Meals' && /lunch/i.test(item.title) : item.category === category)),
+    ...allOpenItems.map((item) => item.category).filter((category, index, values) => category && category !== 'Meals' && !defaultFilters.includes(category) && values.indexOf(category) === index)], [allOpenItems]);
 
   return (
     <AdminScreen>

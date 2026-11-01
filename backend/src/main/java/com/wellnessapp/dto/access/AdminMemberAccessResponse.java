@@ -14,6 +14,7 @@ public record AdminMemberAccessResponse(
             Long id,
             String name,
             boolean canAssignPlans,
+            boolean canViewPlans,
             int assignedCount,
             List<Member> assignedMembers,
             Instant lastGrantedAt

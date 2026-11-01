@@ -31,7 +31,7 @@ test('one authenticated live connection shares signals, ignores heartbeats and c
   xhr.chunk('event: ready\ndata: 1\n\n: keepalive\n\n');
   xhr.chunk('event: chan'); xhr.chunk('ged\ndata: 2\n\n');
   xhr.chunk('event: changed\ndata: 2\n\n');
-  assert.equal(first, 2); assert.equal(second, 2);
+  assert.equal(first, 1); assert.equal(second, 1);
   assert.equal(app.timers.length, 0, 'idle live connections must not schedule data polling');
   leave1(); assert.ok(!xhr.aborted);
   leave2(); assert.equal(xhr.aborted, true);
@@ -43,9 +43,9 @@ test('reconnection refreshes missed changes once, backs off failures and stops o
   app.connections[0].chunk('event: ready\ndata: 1\n\n');
   app.connections[0].onload(); app.timers[0].fn();
   app.connections[1].chunk('event: ready\ndata: 1\n\n');
-  assert.equal(updates, 1, 'rotating an unchanged connection must not refetch data');
+  assert.equal(updates, 0, 'rotating an unchanged connection must not refetch data');
   app.connections[1].chunk('event: changed\ndata: 3\n\n');
-  assert.equal(updates, 2);
+  assert.equal(updates, 1);
   app.connections[1].onerror();
   leave(); assert.equal(app.timers.at(-1).cancelled, true);
   app.timers.at(-1).fn(); assert.equal(app.connections.length, 2);

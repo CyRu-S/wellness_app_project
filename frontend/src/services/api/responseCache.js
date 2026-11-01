@@ -7,6 +7,8 @@ const tokenHashes = new Map();
 const MAX_MEMORY_ENTRIES = 100;
 let generation = 0;
 let pendingClear = Promise.resolve();
+const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+const appDay = () => dayFormatter.format(new Date(Date.now()));
 
 const lifetime = (path) => {
   // Frequently changing views must still notice changes made on another phone.
@@ -45,6 +47,8 @@ export async function readCachedResponse(path, authorization) {
   try {
     const entry = memory.has(key) ? memory.get(key) : await readEncryptedJson(key);
     if (!entry) return { hit: false };
+    const today = appDay();
+    if (entry.appDay !== today) { memory.delete(key); return { hit: false }; }
     remember(key, entry);
     return { hit: true, value: entry.value, stale: entry.expiresAt <= Date.now() };
   } catch {
@@ -60,7 +64,7 @@ export async function saveCachedResponse(path, authorization, value, version) {
   const key = await keyFor(path, authorization);
   if (!key || version !== generation) return;
   try {
-    const entry = { expiresAt: Date.now() + lifetime(path), value };
+    const entry = { appDay: appDay(), expiresAt: Date.now() + lifetime(path), value };
     remember(key, entry);
     await writeEncryptedJson(key, entry);
   } catch {

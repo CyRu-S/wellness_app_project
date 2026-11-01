@@ -13,7 +13,7 @@ import java.util.List;
     @Transactional(readOnly = true)
     public List<NotificationEvent> list(String email) {
         User user = users.findByEmailIgnoreCase(email).orElseThrow();
-        if (user.getRole() != User.Role.ADMIN) return notifications.findTop30ByUserIdOrderByScheduledAtDesc(user.getId());
+        if (user.getRole() != User.Role.ADMIN) return notifications.currentInbox(user.getId(), PushDelivery.Kind.NUDGE, todayStart(), org.springframework.data.domain.PageRequest.of(0, 30));
         Instant start = todayStart();
         return notifications.findByUserIdAndScheduledAtGreaterThanEqualAndScheduledAtLessThanOrderByScheduledAtDesc(
                 user.getId(), start, start.plus(Duration.ofDays(1)));

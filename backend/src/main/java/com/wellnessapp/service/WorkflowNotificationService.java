@@ -21,8 +21,13 @@ public class WorkflowNotificationService {
         if (events.existsBySourceKey(key)) return;
         var event = events.save(NotificationEvent.builder().user(recipient).kind(kind).sourceKey(key)
                 .title(title).body(body).scheduledAt(clock.instant()).build());
-        push.enqueue(event, kind, clock.instant().plusSeconds(kind == PushDelivery.Kind.DIGEST ? 14400
-                : kind == PushDelivery.Kind.NUDGE ? 1800 : 86400));
+        Instant expiresAt = clock.instant().plusSeconds(kind == PushDelivery.Kind.DIGEST ? 14400
+                : kind == PushDelivery.Kind.NUDGE ? 1800 : 86400);
+        if (kind == PushDelivery.Kind.NUDGE) {
+            Instant midnight = clock.instant().atZone(applicationZoneId).toLocalDate().plusDays(1).atStartOfDay(applicationZoneId).toInstant();
+            if (expiresAt.isAfter(midnight)) expiresAt = midnight;
+        }
+        push.enqueue(event, kind, expiresAt);
     }
     @Transactional public void admins(PushDelivery.Kind kind, String source, String title, String body) {
         // Admin push is intentionally centralized into the two-hour care reminder below.

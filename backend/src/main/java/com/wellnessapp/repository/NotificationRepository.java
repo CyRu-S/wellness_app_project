@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Optional;
 public interface NotificationRepository extends JpaRepository<NotificationEvent, Long> {
     List<NotificationEvent> findTop30ByUserIdOrderByScheduledAtDesc(Long userId);
+    @Query("select event from NotificationEvent event where event.user.id = :userId and (event.kind is null or event.kind <> :kind or event.scheduledAt >= :start) order by event.scheduledAt desc")
+    List<NotificationEvent> currentInbox(@Param("userId") Long userId, @Param("kind") com.wellnessapp.entity.PushDelivery.Kind kind,
+            @Param("start") Instant start, org.springframework.data.domain.Pageable page);
+
     long deleteByUserId(Long userId);
     List<NotificationEvent> findByUserIdAndScheduledAtGreaterThanEqualAndScheduledAtLessThanOrderByScheduledAtDesc(Long userId, Instant start, Instant end);
     @Modifying(flushAutomatically = true, clearAutomatically = true) @Query("delete from NotificationEvent event where event.user.role = :role and event.scheduledAt < :cutoff")

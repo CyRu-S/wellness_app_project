@@ -45,11 +45,11 @@ test('water updates immediately, blocks duplicate taps, ignores a stale poll and
   const store = setup({ dashboard });
   const polling = store.dispatch(dashboard.refreshDashboard());
   const saving = store.dispatch(dashboard.drinkWater());
-  assert.equal(store.getState().dashboard.waterGlasses, 1);
+  assert.equal(store.getState().dashboard.waterGlasses, 4);
   await store.dispatch(dashboard.drinkWater());
   assert.equal(posts, 1);
   read.resolve({ waterGlasses: 0 }); await polling;
-  assert.equal(store.getState().dashboard.waterGlasses, 1);
+  assert.equal(store.getState().dashboard.waterGlasses, 4);
   write.reject(new Error('Offline')); await saving;
   assert.equal(store.getState().dashboard.waterGlasses, 0);
   assert.equal(store.getState().dashboard.waterError, 'Offline');
@@ -58,11 +58,11 @@ test('water updates immediately, blocks duplicate taps, ignores a stale poll and
 
 test('a confirmed water write succeeds without a second dashboard request', async () => {
   let reads = 0;
-  const dashboard = dashboardModule(() => { reads++; throw new Error('Read unavailable'); }, async () => ({ amountMl: 250 }));
+  const dashboard = dashboardModule(() => { reads++; throw new Error('Read unavailable'); }, async () => ({ amountMl: 1000 }));
   const store = setup({ dashboard });
   await store.dispatch(dashboard.drinkWater()).unwrap();
   assert.equal(reads, 0);
-  assert.equal(store.getState().dashboard.waterGlasses, 1);
+  assert.equal(store.getState().dashboard.waterGlasses, 4);
 });
 
 test('profile preview survives stale reads, keeps saving state, and restores the original on failure', async () => {

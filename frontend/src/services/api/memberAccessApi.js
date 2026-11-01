@@ -12,10 +12,10 @@ export const replaceAdminMemberAccess = (token, viewerId, memberIds) => request(
   body: JSON.stringify({ memberIds }),
 });
 
-export const updateCoachPlanPermission = (token, viewerId, canAssignPlans) => request(`/admin/member-access/${viewerId}/plan-permission`, {
+export const updateCoachPlanPermission = (token, viewerId, canAssignPlans, canViewPlans) => request(`/admin/member-access/${viewerId}/plan-permission`, {
   method: 'PATCH',
   headers: authHeaders(token),
-  body: JSON.stringify({ canAssignPlans }),
+  body: JSON.stringify({ canAssignPlans, canViewPlans }),
 });
 
 export const getSharedMembers = (token) => request('/shared-members', {

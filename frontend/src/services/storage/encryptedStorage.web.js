@@ -63,7 +63,9 @@ export async function readEncryptedJson(key) {
 }
 export async function writeEncryptedJson(key, value) {
   const started = generation;
+  fallback.delete(key);
   fallback.set(key, value);
+  if (fallback.size > 100) fallback.delete(fallback.keys().next().value);
   try {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(), new TextEncoder().encode(JSON.stringify(value)));

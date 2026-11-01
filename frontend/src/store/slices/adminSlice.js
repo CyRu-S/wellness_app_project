@@ -7,6 +7,7 @@ const headers = (getState) => ({ Authorization: `Bearer ${getState().auth.token}
 export const loadAdminMembers = createAsyncThunk('admin/loadMembers', async (_, { getState }) => {
   try { return await request('/admin/workspace', { headers: headers(getState) }); }
   catch (workspaceError) {
+    if (workspaceError.message?.startsWith('Request timed out') || workspaceError.name === 'TypeError' || [429, 502, 503, 504].includes(workspaceError.status)) throw workspaceError;
     const [members, approvals] = await Promise.all([
       request('/admin/members', { headers: headers(getState) }),
       request('/admin/approvals', { headers: headers(getState) }),
@@ -61,7 +62,9 @@ export const nudgePriorityAttention = createAsyncThunk('admin/nudgePriority', as
   getState().admin.attention.filter((item) => item.severity === 'HIGH' && item.status === 'OPEN' && item.category !== 'Hydration')
     .forEach((item) => { if (!members.has(item.memberId)) members.set(item.memberId, item.id); });
   const ids = [...members.values()];
-  await Promise.all(ids.map((id) => dispatch(nudgeAttention(id)).unwrap()));
+  for (let index = 0; index < ids.length; index += 2) {
+    await Promise.all(ids.slice(index, index + 2).map((id) => dispatch(nudgeAttention(id)).unwrap()));
+  }
 });
 export const nudgeClubHydration = createAsyncThunk('admin/nudgeClubHydration', async (_, { getState }) =>
   request('/admin/hydration/nudge-all', { method: 'POST', headers: headers(getState) }), {

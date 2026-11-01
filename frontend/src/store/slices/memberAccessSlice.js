@@ -85,10 +85,10 @@ export const replaceMemberAccessAssignments = createAsyncThunk(
 
 export const updateCoachPlanPermission = createAsyncThunk(
   'memberAccess/updatePlanPermission',
-  async ({ viewerId, canAssignPlans }, { getState }) => {
+  async ({ viewerId, canAssignPlans, canViewPlans }, { getState }) => {
     const context = accessContext(getState);
     requireApiToken(context.token);
-    const viewer = await updateCoachPlanPermissionApi(context.token, viewerId, canAssignPlans);
+    const viewer = await updateCoachPlanPermissionApi(context.token, viewerId, canAssignPlans, canViewPlans);
     return { viewerId: Number(viewerId), viewer };
   },
 );

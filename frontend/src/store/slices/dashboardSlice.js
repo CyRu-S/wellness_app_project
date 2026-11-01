@@ -7,7 +7,7 @@ export const refreshDashboard = createAsyncThunk('dashboard/refresh', async (_, 
   condition: (_, { getState }) => !Object.keys(getState().dashboard.optimistic).length && !getState().dashboard.refreshRequestId,
 });
 export const drinkWater = createAsyncThunk('dashboard/drinkWater', async (_, { getState }) => {
-  return request('/water', { method: 'POST', headers: { Authorization: `Bearer ${getState().auth.token}` }, body: JSON.stringify({ amountMl: 250 }) });
+  return request('/water', { method: 'POST', headers: { Authorization: `Bearer ${getState().auth.token}` }, body: JSON.stringify({ amountMl: 1000 }) });
 }, { condition: (_, { getState }) => !getState().dashboard.optimistic.water });
 export const clearWater = createAsyncThunk('dashboard/clearWater', async (_, { getState }) => {
   await request('/water', { method: 'DELETE', headers: { Authorization: `Bearer ${getState().auth.token}` } });
@@ -41,7 +41,7 @@ const slice = createSlice({
       state.refreshRequestId = null; state.error = action.error.message;
     })
     .addCase(drinkWater.pending, (state, action) => {
-      begin(state, action, 'water', { waterGlasses: state.waterGlasses + 1 }); state.waterError = null;
+      begin(state, action, 'water', { waterGlasses: state.waterGlasses + 4 }); state.waterError = null;
     })
     .addCase(drinkWater.fulfilled, (state, action) => { settle(state, action, 'water'); })
     .addCase(drinkWater.rejected, (state, action) => { settle(state, action, 'water', true); state.waterError = action.error.message; })
