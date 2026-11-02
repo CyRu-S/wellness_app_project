@@ -24,22 +24,23 @@ Alternatively leave `app.gemini.api-key=${GEMINI_API_KEY:}` and set `GEMINI_API_
 
 The request contract follows Google's [model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) and [generateContent API reference](https://ai.google.dev/api/generate-content).
 
-## Herbalife calories
+## Herbalife nutrition
 
 These apply only when the assigned meal category is Product, Herbalife or Herbalife product:
 
-| Product name | kcal |
-| --- | ---: |
-| Afresh | 4 |
-| Shake | 220 |
-| Hydrate | 14 |
-| Beta heart | 47.5 |
-| Rebuild | 174.75 |
-| Liftoff | 13.39 |
+| Product name | kcal | Protein | Carbs | Fat | Fibre |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Afresh | 4 | — | — | — | — |
+| Shake | 220 | 29 g | 17 g | 4.36 g | — |
+| Z-Drink, 1 litre | 3.52 | 4.95 g | — | — | 6.7 g |
+| Hydrate | 14 | — | — | — | — |
+| Beta heart | 47.5 | — | — | — | — |
+| Rebuild | 174.75 | — | — | — | — |
+| Liftoff | 13.39 | — | — | — | — |
 
-Matching is case insensitive and ignores emoji, spaces and punctuation, including inside a product name. Extra admin text is allowed. Combined names add each recognized product once: `Afresh + Shake` is 224 kcal. Ordinary food categories do not inherit product values when a dish name contains “shake”. Unlisted Herbalife products show the prepared photo with Retake and Add to dashboard actions before saving. No nutrition values or entry fields are shown, and these check-ins contribute zero to calorie and macro totals. Mixed names count only the recognized products.
+Matching is case insensitive and ignores emoji, spaces and punctuation, including inside a product name. Extra admin text is allowed. Combined names add each recognized product once: `Afresh + Shake` is 224 kcal with the shake macros. Ordinary food categories do not inherit product values when a dish name contains “shake”. Unlisted Herbalife products show the prepared photo with Retake and Add to dashboard actions before saving. No nutrition values or entry fields are shown, and these check-ins contribute zero to calorie and macro totals. Mixed names count only the recognized products.
 
-Recognized products skip Gemini, serving-weight scaling and editable nutrition. Their capture and photo detail screens show calories only. The backend enforces the same mapping using the assigned category/name so client-supplied calories cannot override it. Macronutrients are not estimated; zero values are stored for the existing required numeric fields and contribute nothing to macro totals. Decimal calories are retained in meal posts and dashboard totals; the legacy integer daily-meal cache is rounded.
+Recognized products skip Gemini, serving-weight scaling and editable nutrition. Their capture and photo detail screens show the supplied values: complete macros for Shake, protein and fibre for Z-Drink, and calories only for products without supplied macros. The backend enforces the same mapping using the assigned category/name so client-supplied values cannot override it. Unspecified macronutrients remain zero. Z-Drink fibre is a fixed display value because the meal-post schema currently stores calories, protein, carbs, and fat. Decimal stored nutrition is retained in meal posts and dashboard totals; the legacy integer daily-meal cache is rounded.
 
 ## Verification
 

@@ -204,7 +204,7 @@ export default function MealCaptureScreen({ navigation, route }) {
           <Pressable accessibilityLabel="Toggle camera" onPress={() => setFacing((value) => value === 'back' ? 'front' : 'back')} style={styles.roundButton}><Ionicons name="camera-reverse-outline" size={20} color={colors.white} /></Pressable>
         </View>
 
-        <View style={styles.instruction}><Text style={styles.instructionTitle}>{cameraError ? 'Camera unavailable' : analyzing ? 'Preparing your photo' : analysis ? (analysis.nutritionOmitted ? 'Review photo' : 'Review nutrition') : manualProduct ? 'Photograph your serving' : 'Frame the complete meal'}</Text><Text style={styles.instructionCopy}>{cameraError || (analyzing ? 'Identifying foods and estimating nutrition…' : analysis ? (analysis.nutritionOmitted ? 'Review the photo before saving.' : 'Review the food and nutrition before saving.') : manualProduct ? 'Listed products use fixed calories.' : 'Keep the complete meal inside the guides and hold steady.')}</Text></View>
+        <View style={styles.instruction}><Text style={styles.instructionTitle}>{cameraError ? 'Camera unavailable' : analyzing ? 'Preparing your photo' : analysis ? (analysis.nutritionOmitted ? 'Review photo' : 'Review nutrition') : manualProduct ? 'Photograph your serving' : 'Frame the complete meal'}</Text><Text style={styles.instructionCopy}>{cameraError || (analyzing ? 'Preparing this product check-in without food analysis…' : analysis ? (analysis.nutritionOmitted ? 'Review the photo before saving.' : 'Review the fixed product nutrition before saving.') : manualProduct ? 'Herbalife products skip food analysis and use supplied values when available.' : 'Keep the complete meal inside the guides and hold steady.')}</Text></View>
 
         {!analysis ? <View pointerEvents="none" style={styles.frame}><View style={[styles.corner, styles.tl]} /><View style={[styles.corner, styles.tr]} /><View style={[styles.corner, styles.bl]} /><View style={[styles.corner, styles.br]} />{analyzing ? <Animated.View style={[styles.scan, { transform: [{ translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [0, 220] }) }] }]} /> : <View style={styles.centerTarget}><Ionicons name="scan-outline" size={27} color="rgba(255,255,255,0.75)" /></View>}</View> : null}
 
@@ -238,7 +238,7 @@ export default function MealCaptureScreen({ navigation, route }) {
           </View>)}
         </View> : null}
         {needsPortions ? <Text style={styles.totalLabel}>ESTIMATED MEAL TOTAL</Text> : null}
-        {!analysis.nutritionOmitted ? <View style={styles.nutrition}>{(analysis.caloriesOnly ? ['calories'] : ['calories', 'protein', 'carbs', 'fat']).map((key) => <View key={key}>
+        {!analysis.nutritionOmitted ? <View style={styles.nutrition}>{(analysis.displayNutrients || (analysis.caloriesOnly ? ['calories'] : ['calories', 'protein', 'carbs', 'fat'])).map((key) => <View key={key}>
           <Text style={styles.value}>{!portionsReady ? '—' : `${formatNutrition(analysis[key])}${key === 'calories' ? '' : 'g'}`}</Text>
           <Text style={styles.valueLabel}>{key === 'calories' ? 'KCAL' : key.toUpperCase()}</Text>
         </View>)}</View> : null}

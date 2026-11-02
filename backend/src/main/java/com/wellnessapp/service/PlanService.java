@@ -412,16 +412,21 @@ public class PlanService {
 
     private SaveMealPlanRequest zDrinkRequest() {
         return new SaveMealPlanRequest("Z-Drink Day", List.of(
-                zDrinkItem("Shake 1", LocalTime.of(7, 0), "Shake"),
-                zDrinkItem("Supplements & Herbalife products 1", LocalTime.of(9, 30), "Herbalife product"),
-                zDrinkItem("Shake 2", LocalTime.of(12, 30), "Shake"),
-                zDrinkItem("Supplements & Herbalife products 2", LocalTime.of(15, 30), "Herbalife product"),
-                zDrinkItem("Shake 3", LocalTime.of(18, 30), "Shake"),
-                zDrinkItem("Supplements & Herbalife products 3", LocalTime.of(21, 0), "Herbalife product")));
+                zDrinkItem("Morning Afresh", LocalTime.of(8, 45), 4, 0),
+                zDrinkItem("Morning shake", LocalTime.of(9, 0), 220, 29),
+                zDrinkItem("1 litre Z-Drink", LocalTime.of(9, 15), 0, 0),
+                zDrinkItem("Morning supplements", LocalTime.of(9, 30), 0, 0),
+                zDrinkItem("Afternoon shake", LocalTime.of(12, 30), 220, 29),
+                zDrinkItem("1 litre Z-Drink", LocalTime.of(13, 0), 0, 0),
+                zDrinkItem("Afternoon supplements", LocalTime.of(14, 0), 0, 0),
+                zDrinkItem("Dinner Afresh", LocalTime.of(18, 0), 4, 0),
+                zDrinkItem("Dinner shake", LocalTime.of(18, 30), 220, 29),
+                zDrinkItem("Evening supplements", LocalTime.of(20, 0), 0, 0)));
     }
 
-    private SaveMealPlanRequest.Item zDrinkItem(String name, LocalTime time, String type) {
-        return new SaveMealPlanRequest.Item(type, name, time, 0, 0, List.of(), null, "MEAL", type);
+    private SaveMealPlanRequest.Item zDrinkItem(String name, LocalTime time, int calories, int protein) {
+        return new SaveMealPlanRequest.Item("Herbalife product", name, time, calories, protein, List.of(), null,
+                "MEAL", "Herbalife product");
     }
 
     private String writeSnapshot(SaveMealPlanRequest request) {

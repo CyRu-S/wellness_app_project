@@ -56,7 +56,7 @@ Web defaults to `http://localhost:8080/api`; Android emulators use `http://10.0.
 
 ## Optional integrations
 
-Meal photos use Gemini `gemini-3.1-flash-lite` to identify dishes and estimate visible portion sizes, using standard servings when size is unclear. Nutrition totals appear automatically without entering food weights. Set `app.gemini.api-key` in the Git-ignored `backend/application-local.properties` or set the backend environment variable `GEMINI_API_KEY`, then restart the API. Manual entry remains available when analysis fails. Selected Herbalife products bypass AI and use fixed calories. See [food photo analysis setup](docs/gemini-food-analysis.md).
+Meal photos use Gemini `gemini-3.1-flash-lite` to identify dishes and estimate visible portion sizes, using standard servings when size is unclear. Nutrition totals appear automatically without entering food weights. Set `app.gemini.api-key` in the Git-ignored `backend/application-local.properties` or set the backend environment variable `GEMINI_API_KEY`, then restart the API. Manual entry remains available when analysis fails. Herbalife products bypass AI; listed products use fixed supplied nutrition, while unlisted products remain photo-only check-ins. See [food photo analysis setup](docs/gemini-food-analysis.md).
 
 Google sign-in needs backend `GOOGLE_CLIENT_IDS` plus the matching client settings `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`. Gmail password recovery needs `SMTP_USERNAME`, `SMTP_APP_PASSWORD`, `SMTP_FROM`, and `SMTP_ENABLED=true`. Follow [the authentication setup guide](docs/authentication-setup.md) for credential placement and the end-to-end checklist.
 

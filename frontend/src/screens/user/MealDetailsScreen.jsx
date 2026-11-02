@@ -13,7 +13,7 @@ import Screen from '../../components/common/Screen';
 import UserHeader from '../../components/user/UserHeader';
 import { colors, fonts, radius, type } from '../../theme';
 import { protectedImageSource } from '../../utils/memberJournal';
-import { fixedHerbalifeCalories, isUnlistedHerbalife } from '../../utils/mealAnalysis';
+import { fixedHerbalifeNutrition, isUnlistedHerbalife } from '../../utils/mealAnalysis';
 
 export default function MealDetailsScreen({ navigation, route }) {
   const [loadedPhoto, setLoadedPhoto] = useState(null);
@@ -43,7 +43,7 @@ export default function MealDetailsScreen({ navigation, route }) {
   } : null;
 
   if (!meal) return <Screen><UserHeader navigation={navigation} title="Meal details" /><Text>This meal is no longer available.</Text></Screen>;
-  const productCalories = fixedHerbalifeCalories(meal);
+  const productNutrition = fixedHerbalifeNutrition(meal);
   const imageSource = protectedImageSource(meal, token);
   const photoAspectRatio = loadedPhoto && loadedPhoto.uri === imageSource?.uri ? loadedPhoto.aspectRatio : 1;
   const confirmDelete = () => Alert.alert('Delete this post?', 'The photo and check-in will be permanently removed so you can upload the correct one.', [
@@ -73,10 +73,11 @@ export default function MealDetailsScreen({ navigation, route }) {
       <Text style={styles.type}>{meal.type}</Text>
       <Text style={styles.title}>{meal.name}</Text>
       {!isUnlistedHerbalife(meal) ? <View style={styles.nutrition}>
-        <View style={styles.nutritionItem}><Text style={styles.value}>{productCalories ?? meal.calories}</Text><Text style={styles.label}>kcal</Text></View>
-        {productCalories === null ? <View style={styles.nutritionItem}><Text style={styles.value}>{meal.protein}g</Text><Text style={styles.label}>protein</Text></View> : null}
-        {post && productCalories === null ? <View style={styles.nutritionItem}><Text style={styles.value}>{meal.carbs}g</Text><Text style={styles.label}>carbs</Text></View> : null}
-        {post && productCalories === null ? <View style={styles.nutritionItem}><Text style={styles.value}>{meal.fat}g</Text><Text style={styles.label}>fat</Text></View> : null}
+        <View style={styles.nutritionItem}><Text style={styles.value}>{productNutrition?.calories ?? meal.calories}</Text><Text style={styles.label}>kcal</Text></View>
+        {productNutrition?.macrosSpecified || productNutrition?.fibreSpecified || productNutrition === null ? <View style={styles.nutritionItem}><Text style={styles.value}>{productNutrition?.protein ?? meal.protein}g</Text><Text style={styles.label}>protein</Text></View> : null}
+        {(post || productNutrition?.macrosSpecified) && (productNutrition?.macrosSpecified || productNutrition === null) ? <View style={styles.nutritionItem}><Text style={styles.value}>{productNutrition?.carbs ?? meal.carbs}g</Text><Text style={styles.label}>carbs</Text></View> : null}
+        {(post || productNutrition?.macrosSpecified) && (productNutrition?.macrosSpecified || productNutrition === null) ? <View style={styles.nutritionItem}><Text style={styles.value}>{productNutrition?.fat ?? meal.fat}g</Text><Text style={styles.label}>fat</Text></View> : null}
+        {productNutrition?.fibreSpecified ? <View style={styles.nutritionItem}><Text style={styles.value}>{productNutrition.fibre}g</Text><Text style={styles.label}>fibre</Text></View> : null}
       </View> : null}
       {meal.ingredients.length ? <><Text style={styles.ingredients}>INGREDIENTS</Text>{meal.ingredients.map((item, index) => <View key={`${item}-${index}`} style={styles.ingredient}><Text style={styles.index}>{String(index + 1).padStart(2, '0')}</Text><Text style={styles.ingredientText}>{item}</Text></View>)}</> : null}
       <View style={styles.button}><PrimaryButton title={meal.consumed ? 'Meal logged' : 'Log meal photo'} disabled={meal.consumed} onPress={() => navigation.navigate('MealCapture', { targetMealId: meal.id, category: 'meal' })} /></View>

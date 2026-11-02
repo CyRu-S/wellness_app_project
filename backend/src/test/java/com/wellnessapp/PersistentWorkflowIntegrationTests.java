@@ -392,8 +392,11 @@ class PersistentWorkflowIntegrationTests {
 
     @Test void herbalifePostsEnforceExactCaloriesAndDashboardTotalsDespiteClientOverrides() throws Exception {
         var user = approve("herbalife@example.com");
-        var names = List.of("🌿 Afresh morning", "SHAKE 🥤", "Hydrate 💧", "Beta💚heart", "Rebuild 💪", "Lift-off 🚀", "Afresh + Shake", "Unknown product 🍃", "Banana shake");
-        var expected = List.of(4.0, 220.0, 14.0, 47.5, 174.75, 13.39, 224.0, 0.0, 321.0);
+        var names = List.of("🌿 Afresh morning", "SHAKE 🥤", "Hydrate 💧", "Beta💚heart", "Rebuild 💪", "Lift-off 🚀", "Afresh + Shake", "1 litre Z-Drink", "Unknown product 🍃", "Banana shake");
+        var expected = List.of(4.0, 220.0, 14.0, 47.5, 174.75, 13.39, 224.0, 3.52, 0.0, 321.0);
+        var expectedProtein = List.of(0.0, 29.0, 0.0, 0.0, 0.0, 0.0, 29.0, 4.95, 0.0, 99.0);
+        var expectedCarbs = List.of(0.0, 17.0, 0.0, 0.0, 0.0, 0.0, 17.0, 0.0, 0.0, 99.0);
+        var expectedFat = List.of(0.0, 4.36, 0.0, 0.0, 0.0, 0.0, 4.36, 0.0, 0.0, 99.0);
         var items = new ArrayList<SaveMealPlanRequest.Item>();
         for (int i = 0; i < names.size(); i++) items.add(new SaveMealPlanRequest.Item(
             i == names.size() - 1 ? "Snacks" : "Herbalife product", names.get(i), LocalTime.of(7 + i, 0), 999, 99, List.of(), null));
@@ -402,19 +405,21 @@ class PersistentWorkflowIntegrationTests {
         for (int i = 0; i < scheduled.size(); i++) {
             var meal = scheduled.get(i);
             var metadata = new MockMultipartFile("metadata", "", "text/plain", json.writeValueAsBytes(Map.of(
-                "plannedMealId", meal.getId(), "mealType", "Snacks", "mealName", i == 0 ? "Edited client name" : i == 7 ? "Shake" : meal.getName(),
+                "plannedMealId", meal.getId(), "mealType", "Snacks", "mealName", i == 0 ? "Edited client name" : i == 8 ? "Shake" : meal.getName(),
                 "calories", 321, "proteinGrams", 99, "carbsGrams", 99, "fatGrams", 99, "clientRequestId", "product-" + i)));
             mvc.perform(multipart("/api/meal-posts").file(metadata).file(new MockMultipartFile("image", "product.png", "image/png", png))
                     .header("Authorization", token(user))).andExpect(status().isCreated())
                     .andExpect(jsonPath("$.calories").value(expected.get(i)))
                     .andExpect(jsonPath("$.mealName").value(meal.getName()))
                     .andExpect(jsonPath("$.mealType").value(meal.getType()))
-                    .andExpect(jsonPath("$.proteinGrams").value(i == names.size() - 1 ? 99 : 0));
+                    .andExpect(jsonPath("$.proteinGrams").value(expectedProtein.get(i)))
+                    .andExpect(jsonPath("$.carbsGrams").value(expectedCarbs.get(i)))
+                    .andExpect(jsonPath("$.fatGrams").value(expectedFat.get(i)));
             assertThat(posts.findByPlannedMealId(meal.getId()).orElseThrow().getCalories())
                     .isEqualByComparingTo(BigDecimal.valueOf(expected.get(i)));
         }
         mvc.perform(get("/api/dashboard").header("Authorization", token(user))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.calories").value(1018.64));
+                .andExpect(jsonPath("$.calories").value(1022.16));
     }
 
     @Test void mealWaterAndTimerAppearInAdminJournalAndDashboard() throws Exception {

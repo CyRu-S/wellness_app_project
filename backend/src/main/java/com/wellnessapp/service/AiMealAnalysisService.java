@@ -23,7 +23,7 @@ public class AiMealAnalysisService {
     public MealAnalysisResponse analyse(MultipartFile image, String category) {
         String normalized = category == null ? "meal" : category.strip().toLowerCase(Locale.ROOT);
         if (Set.of("product", "herbalife", "herbalife product").contains(normalized))
-            throw new ResponseStatusException(BAD_REQUEST, "Herbalife products use photo check-ins with fixed calories for listed products; no AI analysis is needed");
+            throw new ResponseStatusException(BAD_REQUEST, "Herbalife products use photo check-ins with fixed nutrition for listed products; no AI analysis is needed");
         if (!Set.of("meal", "breakfast", "lunch", "dinner", "snack", "snacks", "outside food").contains(normalized))
             throw new ResponseStatusException(BAD_REQUEST, "Choose breakfast, lunch, dinner, snacks or outside food for food analysis");
         if (image == null || image.isEmpty()) throw new ResponseStatusException(BAD_REQUEST, "A meal image is required");

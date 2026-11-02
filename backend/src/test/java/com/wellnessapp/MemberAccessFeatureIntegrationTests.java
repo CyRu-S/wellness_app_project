@@ -83,7 +83,19 @@ class MemberAccessFeatureIntegrationTests {
         var converted = plans.convertToZDrink(coach.getEmail(), member.getId());
         assertThat(converted.get("planName")).isEqualTo("Z-Drink Day");
         assertThat(converted.get("zDrinkActive")).isEqualTo(true);
-        assertThat((List<?>) converted.get("items")).hasSize(6);
+        @SuppressWarnings("unchecked")
+        var zDrinkItems = (List<java.util.Map<String, Object>>) converted.get("items");
+        assertThat(zDrinkItems).hasSize(10);
+        assertThat(zDrinkItems).allSatisfy(item -> assertThat(item.get("type")).isEqualTo("Herbalife product"));
+        assertThat(zDrinkItems).extracting(item -> item.get("name")).containsExactly(
+                "Morning Afresh", "Morning shake", "1 litre Z-Drink", "Morning supplements",
+                "Afternoon shake", "1 litre Z-Drink", "Afternoon supplements", "Dinner Afresh",
+                "Dinner shake", "Evening supplements");
+        assertThat(zDrinkItems).extracting(item -> item.get("time")).containsExactly(
+                java.time.LocalTime.of(8, 45), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(9, 15),
+                java.time.LocalTime.of(9, 30), java.time.LocalTime.of(12, 30), java.time.LocalTime.of(13, 0),
+                java.time.LocalTime.of(14, 0), java.time.LocalTime.of(18, 0), java.time.LocalTime.of(18, 30),
+                java.time.LocalTime.of(20, 0));
         assertThat(converted.get("consultant")).isEqualTo("Coach Aarav Mehta");
 
         var restored = plans.revertZDrink(coach.getEmail(), member.getId());

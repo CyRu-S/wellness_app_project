@@ -86,7 +86,7 @@ export default function SharedPlanEditorScreen({ navigation, route }) {
     finally { setSaving(false); }
   };
 
-  const convert = () => Alert.alert('Switch to Z-Drink Day?', 'This temporarily replaces the current schedule with three shakes and three supplement / Herbalife product slots. The current plan will be saved for restore.', [
+  const convert = () => Alert.alert('Switch to Z-Drink Day?', 'This temporarily replaces the current schedule with the 10-item Afresh, shake, Z-Drink, and supplement schedule. The current plan will be saved for restore.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Switch plan', onPress: async () => {
       setSaving(true);
@@ -122,7 +122,7 @@ export default function SharedPlanEditorScreen({ navigation, route }) {
       {!loading && !error ? <>
         {canEdit ? <View style={[styles.modeBanner, plan?.zDrinkActive && styles.modeBannerActive]}>
           <View style={styles.modeIcon}><Text style={styles.modeIconText}>Z</Text></View>
-          <View style={styles.modeCopy}><Text style={styles.modeLabel}>Z-DRINK DAY</Text><Text style={styles.modeTitle}>{plan?.zDrinkActive ? 'Temporary plan is active' : 'Use a six-slot Z-Drink schedule'}</Text><Text style={styles.modeText}>{plan?.zDrinkActive ? 'The previous diet plan is safely stored.' : 'Three shakes and three supplement / product slots.'}</Text></View>
+          <View style={styles.modeCopy}><Text style={styles.modeLabel}>Z-DRINK DAY</Text><Text style={styles.modeTitle}>{plan?.zDrinkActive ? 'Temporary plan is active' : 'Use the 10-item Z-Drink schedule'}</Text><Text style={styles.modeText}>{plan?.zDrinkActive ? 'The previous diet plan is safely stored.' : 'Afresh, shakes, Z-Drink bottles, and supplements.'}</Text></View>
           <Pressable accessibilityRole="button" disabled={saving} onPress={plan?.canRevert ? revert : convert} style={styles.modeAction}><Text style={styles.modeActionText}>{plan?.canRevert ? 'Restore' : 'Convert'}</Text></Pressable>
         </View>
 

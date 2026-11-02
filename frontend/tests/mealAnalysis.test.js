@@ -8,18 +8,24 @@ function captured(analyzeMealPhoto) {
     './mealAnalysisApi': { analyzeMealPhoto }, '../../utils/mealAnalysis': helpers,
   }).analyzeCapturedMeal;
 }
-test('listed Herbalife products use exact calories and never call AI', async () => {
+test('listed Herbalife products use exact fixed nutrition and never call AI', async () => {
   let requests = 0;
   const analyze = captured(async () => { requests++; });
   for (const [name, calories] of Object.entries({ Afresh: 4, Shake: 220, Hydrate: 14, 'Beta heart': 47.5, Rebuild: 174.75, Liftoff: 13.39 })) {
     const result = await analyze({ uri: 'file:///product.jpg', meal: { type: 'Herbalife product', name: `🌿 Morning ${name.toUpperCase()} 🥤`, calories: 999, protein: 99 } });
     assert.equal(result.source, 'fixed'); assert.equal(result.calories, calories);
-    assert.equal(result.caloriesOnly, true);
-    assert.deepEqual([result.protein, result.carbs, result.fat], [0, 0, 0]);
+    assert.equal(result.caloriesOnly, name !== 'Shake');
+    assert.deepEqual([result.protein, result.carbs, result.fat], name === 'Shake' ? [29, 17, 4.36] : [0, 0, 0]);
   }
   assert.equal(requests, 0);
   assert.equal(helpers.fixedHerbalifeCalories({ type: 'PRODUCT', name: 'Beta💚heart + Lift-off 🚀' }), 60.89);
   assert.equal(helpers.fixedHerbalifeCalories({ type: 'product', name: 'Shake + Afresh + Shake' }), 224);
+  assert.deepEqual(helpers.fixedHerbalifeNutrition({ type: 'product', name: 'Shake + Afresh + Shake' }),
+    { calories: 224, protein: 29, carbs: 17, fat: 4.36, fibre: 0, macrosSpecified: true, fibreSpecified: false });
+  const zDrink = await analyze({ meal: { type: 'Herbalife product', name: '1 litre Z-Drink' } });
+  assert.deepEqual([zDrink.calories, zDrink.protein, zDrink.fibre], [3.52, 4.95, 6.7]);
+  assert.deepEqual(zDrink.displayNutrients, ['calories', 'protein', 'fibre']);
+  assert.equal(zDrink.caloriesOnly, false);
   assert.equal(helpers.fixedHerbalifeCalories({ type: 'Breakfast', name: 'Banana shake' }), null);
 });
 

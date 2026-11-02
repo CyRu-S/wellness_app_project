@@ -14,7 +14,7 @@ import AdminSegmentedControl from '../../components/admin/AdminSegmentedControl'
 import MealTimePicker from '../../components/admin/MealTimePicker';
 import MemberTodaySnapshot from '../../components/member/MemberTodaySnapshot';
 import { formatNutrition } from '../../utils/formatNutrition';
-import { isManualProduct, isUnlistedHerbalife } from '../../utils/mealAnalysis';
+import { fixedHerbalifeNutrition, isManualProduct, isUnlistedHerbalife } from '../../utils/mealAnalysis';
 import {
   selectAdminMemberMealPlans,
   selectAdminMembers,
@@ -266,7 +266,9 @@ function JournalHistory({ days, token, retentionDays, onOpenPhoto }) {
               {day.posts.map((post, index) => {
                 const hasPhoto = Boolean(mealImageUri(post));
                 const nutrition = post.nutrition || {};
-                const caloriesOnly = isManualProduct(post);
+                const fixedNutrition = fixedHerbalifeNutrition(post);
+                const caloriesOnly = isManualProduct(post) && !fixedNutrition?.macrosSpecified && !fixedNutrition?.fibreSpecified;
+                const showsStandardMacros = !isManualProduct(post) || fixedNutrition?.macrosSpecified;
                 const nutritionOmitted = isUnlistedHerbalife(post);
                 return (
                   <Pressable
@@ -282,7 +284,8 @@ function JournalHistory({ days, token, retentionDays, onOpenPhoto }) {
                       <View style={styles.historyTitleRow}><Text style={styles.historyTitle}>{post.type}</Text><Text style={styles.historyTime}>{formatJournalClock(post.postedAt)}</Text></View>
                       <Text numberOfLines={1} style={styles.historyDetail}>{post.name}</Text>
                       {!nutritionOmitted ? <Text style={styles.historyNutrition}>{formatNutrition(nutrition.calories)} kcal{!caloriesOnly ? ` · ${formatNutrition(nutrition.proteinGrams)}g protein` : ''}{hasPhoto ? ' · View photo' : ''}</Text> : null}
-                      {!caloriesOnly ? <Text style={styles.historyNutrition}>{formatNutrition(nutrition.carbsGrams)}g carbs · {formatNutrition(nutrition.fatGrams)}g fat</Text> : null}
+                      {showsStandardMacros ? <Text style={styles.historyNutrition}>{formatNutrition(nutrition.carbsGrams)}g carbs · {formatNutrition(nutrition.fatGrams)}g fat</Text> : null}
+                      {fixedNutrition?.fibreSpecified ? <Text style={styles.historyNutrition}>{formatNutrition(fixedNutrition.fibre)}g fibre</Text> : null}
                     </View>
                     {hasPhoto ? <Ionicons name="expand-outline" size={19} color={adminColors.teal} /> : null}
                   </Pressable>
@@ -478,7 +481,9 @@ function PlanEditor({ visible, member, plan, onClose, onSave }) {
 
 function PhotoViewer({ meal, token, memberName, onClose, onDelete, deleting }) {
   const nutrition = meal?.nutrition || {};
-  const caloriesOnly = isManualProduct(meal);
+  const fixedNutrition = fixedHerbalifeNutrition(meal || {});
+  const caloriesOnly = isManualProduct(meal) && !fixedNutrition?.macrosSpecified && !fixedNutrition?.fibreSpecified;
+  const showsStandardMacros = !isManualProduct(meal) || fixedNutrition?.macrosSpecified;
   const nutritionOmitted = isUnlistedHerbalife(meal || {});
   const source = meal ? protectedImageSource(meal, token) : null;
   return (
@@ -491,7 +496,8 @@ function PhotoViewer({ meal, token, memberName, onClose, onDelete, deleting }) {
           <Text style={styles.photoTitle}>{meal?.detectedName || meal?.name}</Text>
           <Text style={styles.photoMeta}>Posted {formatJournalClock(meal?.postedAt || meal?.uploadedAt) || 'today'}</Text>
           {!nutritionOmitted ? <Text style={styles.photoMeta}>{formatNutrition(nutrition.calories ?? meal?.detectedCalories ?? meal?.calories)} kcal{!caloriesOnly ? ` · ${formatNutrition(nutrition.proteinGrams ?? meal?.detectedProtein ?? meal?.protein)}g protein` : ''}</Text> : null}
-          {!caloriesOnly ? <Text style={styles.photoMeta}>{formatNutrition(nutrition.carbsGrams ?? meal?.carbsGrams)}g carbs · {formatNutrition(nutrition.fatGrams ?? meal?.fatGrams)}g fat</Text> : null}
+          {showsStandardMacros ? <Text style={styles.photoMeta}>{formatNutrition(nutrition.carbsGrams ?? meal?.carbsGrams)}g carbs · {formatNutrition(nutrition.fatGrams ?? meal?.fatGrams)}g fat</Text> : null}
+          {fixedNutrition?.fibreSpecified ? <Text style={styles.photoMeta}>{formatNutrition(fixedNutrition.fibre)}g fibre</Text> : null}
           <Pressable accessibilityRole="button" disabled={deleting} onPress={onDelete} style={styles.photoDelete}><Ionicons name="trash-outline" size={17} color={adminColors.coral} /><Text style={styles.photoDeleteText}>{deleting ? 'Deleting…' : 'Delete incorrect post'}</Text></Pressable>
         </View>
       </View>
@@ -556,7 +562,7 @@ export default function UserDetailsScreen({ route, navigation }) {
     const reverting = Boolean(plan.canRevert);
     Alert.alert(reverting ? 'Restore previous plan?' : 'Switch to Z-Drink Day?', reverting
       ? `The plan saved before Z-Drink Day will be assigned to ${profileMember.name} again.`
-      : `This saves ${profileMember.name}'s current plan, then assigns three shakes and three supplement / Herbalife product slots.`, [
+      : `This saves ${profileMember.name}'s current plan, then assigns the 10-item Afresh, shake, Z-Drink, and supplement schedule.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: reverting ? 'Restore plan' : 'Switch plan', onPress: async () => {
         setSwitchingPlan(true);
@@ -645,7 +651,7 @@ export default function UserDetailsScreen({ route, navigation }) {
 
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: switchingPlan, busy: switchingPlan }} disabled={switchingPlan || (!plan.planName && !plan.zDrinkActive)} onPress={changeZDrink} style={({ pressed }) => [styles.zDrinkAction, plan.zDrinkActive && styles.zDrinkActionActive, (pressed || switchingPlan) && styles.pressed]}>
         <View style={styles.zDrinkIcon}><Text style={styles.zDrinkIconText}>Z</Text></View>
-        <View style={styles.zDrinkCopy}><Text style={styles.zDrinkLabel}>Z-DRINK DAY</Text><Text style={styles.zDrinkText}>{plan.canRevert ? 'Restore previous diet plan' : 'Convert current diet plan'}</Text><Text style={styles.zDrinkDetail}>{plan.zDrinkActive ? 'Temporary six-slot plan is active' : '3 shakes · 3 supplement / product slots'}</Text></View>
+        <View style={styles.zDrinkCopy}><Text style={styles.zDrinkLabel}>Z-DRINK DAY</Text><Text style={styles.zDrinkText}>{plan.canRevert ? 'Restore previous diet plan' : 'Convert current diet plan'}</Text><Text style={styles.zDrinkDetail}>{plan.zDrinkActive ? 'Temporary 10-item plan is active' : 'Afresh · shakes · Z-Drink · supplements'}</Text></View>
         {switchingPlan ? <ActivityIndicator color={adminColors.teal} /> : <Ionicons name="swap-horizontal" size={20} color={adminColors.teal} />}
       </Pressable>
 

@@ -102,6 +102,18 @@ test('listed products keep fixed-calorie confirmation and offer no name or nutri
   assert.deepEqual(ui.visits, ['Dashboard']);
 });
 
+test('one litre Z-Drink shows fixed protein and fibre without food analysis', async () => {
+  const meal = { id: 18, type: 'Herbalife product', name: '1 litre Z-Drink', consumed: false };
+  const ui = captureScreen(meal, mealAnalysis.herbalifeMealAnalysis(meal));
+  await elements(ui.render()).find((item) => item.props?.accessibilityLabel === 'Choose from photo library').props.onPress();
+  const review = elements(ui.render());
+  assert.ok(review.some((item) => item.props?.children.includes('FIBRE')));
+  assert.ok(review.some((item) => item.props?.children.includes('6.7g')));
+  review.find((item) => item.props?.accessibilityState?.busy === false).props.onPress();
+  assert.deepEqual([ui.posts[0].calories, ui.posts[0].proteinGrams, ui.posts[0].carbsGrams, ui.posts[0].fatGrams],
+    [3.52, 4.95, 0, 0]);
+});
+
 test('normal meal photos still wait for review and retain their nutrition values', async () => {
   const meal = { id: 9, type: 'Lunch', name: 'Lunch', consumed: false };
   const ui = captureScreen(meal, { name: 'Dal', calories: 240, protein: 14, carbs: 30, fat: 7, items: [] });

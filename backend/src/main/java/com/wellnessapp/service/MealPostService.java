@@ -65,13 +65,14 @@ public class MealPostService {
         // The assigned category is authoritative, including when a client edits the displayed name/type.
         String productType = outsideFood ? "Outside food" : plannedMeal.getType();
         String assignedName = plannedMeal == null ? request.mealName() : plannedMeal.getName();
-        var assignedCalories = HerbalifeCalories.find(productType, assignedName);
+        var assignedNutrition = HerbalifeCalories.nutrition(productType, assignedName);
         boolean product = HerbalifeCalories.isProduct(productType);
-        var calories = product ? assignedCalories.orElse(java.math.BigDecimal.ZERO) : request.calories();
-        // Only calories are specified for these products; do not invent macronutrients.
-        var protein = product ? java.math.BigDecimal.ZERO : request.proteinGrams();
-        var carbs = product ? java.math.BigDecimal.ZERO : request.carbsGrams();
-        var fat = product ? java.math.BigDecimal.ZERO : request.fatGrams();
+        var calories = product ? assignedNutrition.map(HerbalifeCalories.Nutrition::calories).orElse(java.math.BigDecimal.ZERO) : request.calories();
+        // Assigned fixed values are authoritative. Unlisted products remain photo-only
+        // check-ins with zero nutrition until their values are supplied.
+        var protein = product ? assignedNutrition.map(HerbalifeCalories.Nutrition::protein).orElse(java.math.BigDecimal.ZERO) : request.proteinGrams();
+        var carbs = product ? assignedNutrition.map(HerbalifeCalories.Nutrition::carbs).orElse(java.math.BigDecimal.ZERO) : request.carbsGrams();
+        var fat = product ? assignedNutrition.map(HerbalifeCalories.Nutrition::fat).orElse(java.math.BigDecimal.ZERO) : request.fatGrams();
         MediaStorageService.StoredMedia stored = mediaStorage.store(image);
         try {
             MealPost post = posts.saveAndFlush(MealPost.builder()

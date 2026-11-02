@@ -2,22 +2,49 @@ export function isManualProduct(value) {
   const category = typeof value === 'string' ? value : value?.type;
   return /^(product|herbalife|herbalife product)$/i.test(String(category || '').trim());
 }
-const herbalifeCalories = { afresh: 4, shake: 220, hydrate: 14, betaheart: 47.5, rebuild: 174.75, liftoff: 13.39 };
-export function fixedHerbalifeCalories(meal = {}) {
+const herbalifeNutrition = {
+  afresh: { calories: 4 },
+  shake: { calories: 220, protein: 29, carbs: 17, fat: 4.36, macrosSpecified: true },
+  zdrink: { calories: 3.52, protein: 4.95, fibre: 6.7, fibreSpecified: true },
+  hydrate: { calories: 14 }, betaheart: { calories: 47.5 },
+  rebuild: { calories: 174.75 }, liftoff: { calories: 13.39 },
+};
+export function fixedHerbalifeNutrition(meal = {}) {
   if (!isManualProduct(meal)) return null;
   const name = String(meal.name || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const matches = Object.entries(herbalifeCalories).filter(([key]) => name.includes(key));
-  return matches.length ? Math.round(matches.reduce((sum, [, value]) => sum + value, 0) * 100) / 100 : null;
+  const matches = Object.entries(herbalifeNutrition).filter(([key]) => name.includes(key));
+  if (!matches.length) return null;
+  const total = matches.reduce((sum, [, value]) => ({
+    calories: sum.calories + value.calories,
+    protein: sum.protein + (value.protein || 0),
+    carbs: sum.carbs + (value.carbs || 0),
+    fat: sum.fat + (value.fat || 0),
+    fibre: sum.fibre + (value.fibre || 0),
+    macrosSpecified: sum.macrosSpecified || value.macrosSpecified === true,
+    fibreSpecified: sum.fibreSpecified || value.fibreSpecified === true,
+  }), { calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, macrosSpecified: false, fibreSpecified: false });
+  return Object.fromEntries(Object.entries(total).map(([key, value]) =>
+    [key, typeof value === 'number' ? Math.round(value * 100) / 100 : value]));
+}
+export function fixedHerbalifeCalories(meal = {}) {
+  return fixedHerbalifeNutrition(meal)?.calories ?? null;
 }
 export function isUnlistedHerbalife(meal = {}) {
   return isManualProduct(meal) && fixedHerbalifeCalories(meal) === null;
 }
 export function herbalifeMealAnalysis(meal = {}) {
-  const calories = fixedHerbalifeCalories(meal);
-  return { name: meal.name || 'Herbalife product', calories: calories ?? 0, protein: 0, carbs: 0, fat: 0, confidence: 0, items: [],
-    source: 'fixed', nutritionSource: 'fixed-product', caloriesOnly: true,
-    nutritionOmitted: calories === null,
-    warning: calories === null ? null : 'Fixed calories for the selected product. Only calories are recorded.' };
+  const nutrition = fixedHerbalifeNutrition(meal);
+  return { name: meal.name || 'Herbalife product', calories: nutrition?.calories ?? 0,
+    protein: nutrition?.protein ?? 0, carbs: nutrition?.carbs ?? 0, fat: nutrition?.fat ?? 0, fibre: nutrition?.fibre ?? 0,
+    confidence: 0, items: [], source: 'fixed', nutritionSource: 'fixed-product',
+    caloriesOnly: !nutrition?.macrosSpecified && !nutrition?.fibreSpecified,
+    displayNutrients: nutrition?.fibreSpecified && nutrition?.macrosSpecified ? ['calories', 'protein', 'carbs', 'fat', 'fibre']
+      : nutrition?.fibreSpecified ? ['calories', 'protein', 'fibre']
+      : nutrition?.macrosSpecified ? ['calories', 'protein', 'carbs', 'fat'] : ['calories'],
+    nutritionOmitted: nutrition === null,
+    warning: nutrition === null ? null : nutrition.macrosSpecified || nutrition.fibreSpecified
+      ? 'Fixed nutrition for the selected product.'
+      : 'Fixed calories for the selected product. Only calories are recorded.' };
 }
 const starterNutrition = {
   // Conservative single-serving starters for familiar Indian meals. These are deliberately

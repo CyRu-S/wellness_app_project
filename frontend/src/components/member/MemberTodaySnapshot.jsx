@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import PrimaryTealCardBackground from '../common/PrimaryTealCardBackground';
-import { fixedHerbalifeCalories, isUnlistedHerbalife } from '../../utils/mealAnalysis';
+import { fixedHerbalifeNutrition, isUnlistedHerbalife } from '../../utils/mealAnalysis';
 import { colors, fonts, radius, shadows, type } from '../../theme';
 import {
   formatJournalClock,
@@ -53,6 +53,7 @@ function MealTimeline({ meals, token, onOpenPhoto }) {
             const posted = Boolean(meal.postId || meal.postedAt);
             const complete = posted || Boolean(meal.completed);
             const nutrition = meal.nutrition || {};
+            const productNutrition = fixedHerbalifeNutrition(meal);
             const scheduled = formatJournalClock(meal.scheduledTime || meal.time);
             const postedAt = formatJournalClock(meal.postedAt || meal.uploadedAt);
             return (
@@ -71,9 +72,13 @@ function MealTimeline({ meals, token, onOpenPhoto }) {
                   {posted && !isUnlistedHerbalife(meal) ? (
                     <View style={styles.nutritionRow}>
                       <Text style={styles.nutritionText}>{numeric(nutrition.calories ?? meal.calories)} kcal</Text>
-                      {fixedHerbalifeCalories(meal) === null ? <>
+                      {productNutrition === null || productNutrition.macrosSpecified || productNutrition.fibreSpecified ? <>
                         <View style={styles.nutritionDot} />
                         <Text style={styles.nutritionText}>{numeric(nutrition.proteinGrams ?? meal.proteinGrams ?? meal.protein)}g protein</Text>
+                      </> : null}
+                      {productNutrition?.fibreSpecified ? <>
+                        <View style={styles.nutritionDot} />
+                        <Text style={styles.nutritionText}>{productNutrition.fibre}g fibre</Text>
                       </> : null}
                     </View>
                   ) : null}
