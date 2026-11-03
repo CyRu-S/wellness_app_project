@@ -7,9 +7,13 @@ import { validatePwaApi } from './pwa-config.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'dist');
 validatePwaApi(process.env);
+const appConfig = JSON.parse(await readFile(path.join(root, 'app.json'), 'utf8'));
+const releaseVersion = appConfig.expo?.version;
+if (!releaseVersion) throw new Error('Set expo.version in app.json before building the PWA.');
 let html = await readFile(path.join(output, 'index.html'), 'utf8');
 const tags = `<link rel="manifest" href="/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<meta name="application-version" content="${releaseVersion}" />
 <meta name="theme-color" content="#002E36" />
 <meta name="color-scheme" content="light" />
 <meta name="mobile-web-app-capable" content="yes" />
