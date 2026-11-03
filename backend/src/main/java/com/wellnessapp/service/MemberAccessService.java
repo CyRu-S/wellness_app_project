@@ -89,11 +89,11 @@ public class MemberAccessService {
 
         List<User> subjects = grants.findByViewerIdOrderBySubjectFullName(viewer.getId()).stream()
                 .map(MemberAccessGrant::getSubject).filter(this::isEligible).toList();
-        List<SharedMembersResponse.SharedMemberSummary> members = sharedSummaries(subjects);
+        List<SharedMembersResponse.SharedMemberSummary> members = todaySummaries(subjects);
         return new SharedMembersResponse(members.size(), viewer.isCanAssignPlans(), viewer.isCanViewPlans() || viewer.isCanAssignPlans(), members);
     }
 
-    private List<SharedMembersResponse.SharedMemberSummary> sharedSummaries(List<User> subjects) {
+    List<SharedMembersResponse.SharedMemberSummary> todaySummaries(List<User> subjects) {
         if (subjects.isEmpty()) return List.of();
         LocalDate date = LocalDate.now(clock.withZone(applicationZoneId));
         Instant start = date.atStartOfDay(applicationZoneId).toInstant();
@@ -103,6 +103,7 @@ public class MemberAccessService {
         Map<Long, List<Meal>> mealsByMember = meals.findByUserIdInAndMealDateOrderByMealTime(memberIds, date).stream()
                 .collect(Collectors.groupingBy(meal -> meal.getUser().getId()));
         Map<Long, Object[]> postByMember = rowsById(mealPosts.summariesForUsersBetween(memberIds, start, end));
+        Map<Long, Integer> plannedPostsByMember = intTotals(mealPosts.plannedCountsForUsersBetween(memberIds, start, end));
         Map<Long, Integer> waterByMember = intTotals(waterLogs.totalsForUsersBetween(memberIds, start, end));
         Map<Long, Integer> activityByMember = intTotals(activities.totalsForUsersBetween(memberIds, start, end));
         Map<Long, Long> completedTasks = completions.findByUserIdInAndCompletedDate(memberIds, date).stream()
@@ -119,7 +120,7 @@ public class MemberAccessService {
             int plannedTasks = ((List<?>) plan.getOrDefault("habits", List.of())).size()
                     + ((List<?>) plan.getOrDefault("exercises", List.of())).size();
             List<Meal> memberMeals = mealsByMember.getOrDefault(id, List.of());
-            int completedMeals = (int) memberMeals.stream().filter(Meal::isConsumed).count();
+            int completedMeals = Math.min(plannedMeals, plannedPostsByMember.getOrDefault(id, 0));
             Object[] post = postByMember.get(id);
             int postCount = post == null ? 0 : ((Number) post[1]).intValue();
             BigDecimal calories = post == null || post[2] == null ? BigDecimal.ZERO : (BigDecimal) post[2];
@@ -240,7 +241,7 @@ public class MemberAccessService {
                 ? date.atTime(entry.scheduledTime()).atZone(applicationZoneId).toInstant()
                 : entry.postedAt()));
 
-        int completed = (int) planned.stream().filter(meal -> meal.isConsumed() || postByPlannedMeal.containsKey(meal.getId())).count();
+        int completed = (int) planned.stream().filter(meal -> postByPlannedMeal.containsKey(meal.getId())).count();
         BigDecimal calories = mealEntries.stream().filter(SharedMemberTodayResponse.MealEntry::completed)
                 .map(SharedMemberTodayResponse.MealEntry::nutrition).filter(Objects::nonNull)
                 .map(SharedMemberTodayResponse.Nutrition::calories)
@@ -354,7 +355,13 @@ public class MemberAccessService {
         double earned = completedMeals + completedTasks
                 + Math.min(1.0, hydrationMl * 1.0 / hydrationGoalMl)
                 + Math.min(1.0, activitySeconds * 1.0 / DAILY_ACTIVITY_GOAL_SECONDS);
-        return (int) Math.min(100, Math.round(earned * 100.0 / expected));
+        int percentage = (int) Math.min(100, Math.round(earned * 100.0 / expected));
+        boolean complete = completedMeals >= plannedMeals
+                && completedTasks >= plannedTasks
+                && hydrationMl >= hydrationGoalMl
+                && activitySeconds >= DAILY_ACTIVITY_GOAL_SECONDS;
+        // Rounding partial water or a 29:59 activity must never unlock 100%.
+        return complete ? 100 : Math.min(99, percentage);
     }
 
     private AdminMemberAccessResponse.ViewerAccess viewerResponse(User viewer, List<MemberAccessGrant> assigned) {

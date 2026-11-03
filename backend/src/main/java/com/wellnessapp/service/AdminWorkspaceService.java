@@ -25,6 +25,7 @@ public class AdminWorkspaceService {
     private final ProductRepository products;
     private final LeaderboardService leaderboards;
     private final WeeklyAdherenceService adherence;
+    private final MemberAccessService memberAccess;
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> members() {
@@ -42,6 +43,9 @@ public class AdminWorkspaceService {
         var historyByUser = meals.summaryBetween(date.minusDays(6), date).stream()
                 .collect(java.util.stream.Collectors.groupingBy(MealRepository.Summary::getMemberId));
         var weekly = adherence.calculate(active, profileByUser, historyByUser);
+        var todayByUser = memberAccess.todaySummaries(active).stream().collect(java.util.stream.Collectors.toMap(
+                com.wellnessapp.dto.access.SharedMembersResponse.SharedMemberSummary::id,
+                java.util.function.Function.identity()));
         var attentionByUser = attention.stream()
                 .collect(java.util.stream.Collectors.groupingBy(a -> (Long) a.get("memberId")));
         Map<Long, Integer> hydrationByUser = new HashMap<>();
@@ -65,8 +69,7 @@ public class AdminWorkspaceService {
             row.put("plan", ((String) plan.get("planName")).isBlank() ? "No plan assigned" : plan.get("planName"));
             var progress = weekly.get(user.getId());
             row.put("adherence", progress.percentage());
-            row.put("todayCompletion", progress.series().isEmpty() ? 0
-                    : ((Number) progress.series().getLast().getOrDefault("value", 0)).intValue());
+            row.put("todayCompletion", todayByUser.get(user.getId()).completionPercentage());
             row.put("adherenceEstimatedHistory", progress.estimatedHistory());
             row.put("meals", postsByUser.getOrDefault(user.getId(), 0L));
             int goal = profile == null || profile.getWaterGoalMl() == null || profile.getWaterGoalMl() <= 0 ? 2000 : profile.getWaterGoalMl();

@@ -20,6 +20,8 @@ public interface MealPostRepository extends JpaRepository<MealPost, Long> {
     List<Object[]> summariesBetween(Instant start, Instant end);
     @org.springframework.data.jpa.repository.Query("select p.user.id, count(p), sum(p.calories), sum(p.proteinGrams) from MealPost p where p.user.id in :userIds and p.postedAt >= :start and p.postedAt < :end group by p.user.id")
     List<Object[]> summariesForUsersBetween(java.util.Collection<Long> userIds, Instant start, Instant end);
+    @org.springframework.data.jpa.repository.Query("select p.user.id, count(p) from MealPost p where p.user.id in :userIds and p.plannedMeal is not null and p.postedAt >= :start and p.postedAt < :end group by p.user.id")
+    List<Object[]> plannedCountsForUsersBetween(java.util.Collection<Long> userIds, Instant start, Instant end);
     @org.springframework.data.jpa.repository.Query("select p.user.id, count(p) from MealPost p where p.postedAt >= :start and p.postedAt < :end group by p.user.id")
     List<Object[]> countsBetween(Instant start, Instant end);
     List<MealPost> findByPostedAtGreaterThanEqual(Instant start);
