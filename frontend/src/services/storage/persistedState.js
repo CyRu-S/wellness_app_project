@@ -2,6 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { readEncryptedJson, writeEncryptedJson } from './encryptedStorage';
 
 const PREFIX = 'mr-care.snapshot.v1:';
+const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
+const bounded = (items, limit = 200) => Array.isArray(items) ? items.slice(0, limit) : [];
 let timer;
 let generation = 0;
 let pendingSave = Promise.resolve();
@@ -17,33 +19,26 @@ async function snapshotKey(token) {
 }
 
 function snapshotData(state) {
-  const { dashboard, meals, activity, plan, notifications, admin, profile, memberAccess, adminMemberJournal, leaderboard } = state;
+  const { dashboard, meals, activity, plan, notifications, profile, leaderboard } = state;
   return {
     dashboard: { completion: dashboard.completion, waterGlasses: dashboard.waterGlasses, waterTarget: dashboard.waterTarget,
       waterGoalMl: dashboard.waterGoalMl, streak: dashboard.streak, calories: dashboard.calories, protein: dashboard.protein,
       activeMinutes: dashboard.activeMinutes, activeCalories: dashboard.activeCalories, lastMeal: dashboard.lastMeal, lastActivity: dashboard.lastActivity },
-    meals: { planName: meals.planName, consultant: meals.consultant, items: meals.items,
-      uploads: meals.uploads, postHistory: meals.postHistory, status: meals.items.length ? 'succeeded' : 'idle' },
-    activity: { weeklyMinutes: activity.weeklyMinutes, sessions: activity.sessions, history: activity.history },
-    plan: { title: plan.title, daysRemaining: plan.daysRemaining, tasks: plan.tasks },
-    notifications: { items: notifications.items, timelineRemindersEnabled: notifications.timelineRemindersEnabled,
+    meals: { planName: meals.planName, consultant: meals.consultant, items: bounded(meals.items),
+      uploads: bounded(meals.uploads), postHistory: bounded(meals.postHistory), status: meals.items.length ? 'succeeded' : 'idle' },
+    activity: { weeklyMinutes: activity.weeklyMinutes, sessions: bounded(activity.sessions), history: bounded(activity.history) },
+    plan: { title: plan.title, daysRemaining: plan.daysRemaining, tasks: bounded(plan.tasks) },
+    notifications: { items: bounded(notifications.items, 100), timelineRemindersEnabled: notifications.timelineRemindersEnabled,
       coachNudgesEnabled: notifications.coachNudgesEnabled, preferencesLoaded: notifications.preferencesLoaded,
       pushAvailable: notifications.pushAvailable, signupAlerts: notifications.signupAlerts, deadlineAlerts: notifications.deadlineAlerts,
       dailyDigest: notifications.dailyDigest, memberUpdates: notifications.memberUpdates, accountUpdates: notifications.accountUpdates,
       customSound: notifications.customSound, notificationsEnabled: notifications.notificationsEnabled },
-    admin: { summary: admin.summary, members: admin.members, approvals: admin.approvals, attention: admin.attention,
-      products: admin.products,
-      memberMealPlans: admin.memberMealPlans, memberMealPostHistory: admin.memberMealPostHistory, mealInsights: admin.mealInsights,
-      preferences: admin.preferences, membersStatus: admin.members.length ? 'succeeded' : 'idle' },
     profile: { name: profile.name, email: profile.email, goal: profile.goal, dietaryPreferences: profile.dietaryPreferences,
       profileImageUrl: profile.profileImageUrl, profileImageVersion: profile.profileImageVersion,
       bodyMetrics: profile.bodyMetrics, lastBodyMetricsUpdatedAt: profile.lastBodyMetricsUpdatedAt,
       phone: profile.phone, clubName: profile.clubName },
-    memberAccess: { overview: memberAccess.overview, shared: memberAccess.shared, sharedMembers: memberAccess.sharedMembers,
-      todayByMemberId: memberAccess.todayByMemberId, source: memberAccess.source },
-    adminMemberJournal: { byMemberId: adminMemberJournal.byMemberId },
     leaderboard: { date: leaderboard?.date || null, generatedAt: leaderboard?.generatedAt || null, viewerId: leaderboard?.viewerId || null,
-      rows: leaderboard?.rows || [], status: leaderboard?.rows?.length ? 'succeeded' : 'idle' },
+      rows: bounded(leaderboard?.rows, 100), status: leaderboard?.rows?.length ? 'succeeded' : 'idle' },
   };
 }
 
@@ -52,7 +47,11 @@ export async function readPersistedState(token, userId) {
   try {
     const snapshot = await readEncryptedJson(await snapshotKey(token));
     if (String(snapshot?.userId) !== String(userId) || !snapshot?.data) return null;
-    if (snapshot.savedOn === appDay()) return snapshot.data;
+    if (JSON.stringify(snapshot).length * 3 > MAX_SNAPSHOT_BYTES) return null;
+    // Shared grants and administrative records require current online authorization.
+    const ownData = { ...snapshot.data };
+    delete ownData.memberAccess; delete ownData.adminMemberJournal; delete ownData.admin;
+    if (snapshot.savedOn === appDay()) return ownData;
     // Yesterday's completion and meal schedule must never masquerade as today's.
     return {
       profile: snapshot.data.profile,
@@ -73,7 +72,9 @@ export function schedulePersistedState(state) {
     const snapshot = { userId, savedOn: appDay(), data: snapshotData(state) };
     pendingSave = pendingSave.then(async () => {
       if (started !== generation) return;
-      await writeEncryptedJson(await snapshotKey(token), snapshot);
+      const key = await snapshotKey(token);
+      if (started !== generation || JSON.stringify(snapshot).length * 3 > MAX_SNAPSHOT_BYTES) return;
+      await writeEncryptedJson(key, snapshot);
     }).catch(() => {});
   }, 500);
 }

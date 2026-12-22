@@ -3,6 +3,85 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadModule, deferred } from './loadModule.js';
 
+function persistentHarness() {
+  const disk = new Map();
+  const makeCache = () => loadModule('../src/services/api/responseCache.js', {
+    'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA256' }, digestStringAsync: async (_, value) => createHash('sha256').update(value).digest('hex') },
+    '../storage/encryptedStorage': {
+      readEncryptedJson: async (key) => structuredClone(disk.get(key) || null),
+      writeEncryptedJson: async (key, value) => { disk.set(key, structuredClone(value)); },
+      removeEncryptedKey: async (key) => { disk.delete(key); },
+      removeEncryptedPrefix: async (prefix) => { for (const key of disk.keys()) if (key.startsWith(prefix)) disk.delete(key); },
+      clearEncryptedData: async () => { disk.clear(); },
+    },
+  });
+  return { disk, makeCache };
+}
+
+test('water invalidates its dependent domains while plans, photos and unrelated in-flight reads stay cached on both platforms', async () => {
+  for (const name of ['client.js', 'client.web.js']) {
+    const { makeCache } = persistentHarness();
+    const cache = makeCache();
+    const calls = [];
+    const plan = deferred();
+    const client = loadModule(`../src/services/api/${name}`, {
+      'react-native': { Platform: { OS: 'android' } }, 'expo-constants': { expoConfig: null }, './responseCache': cache,
+    }, { fetch: async (url) => {
+      const path = new URL(url, 'https://example.test').pathname.replace('/api', '');
+      calls.push(path);
+      if (path === '/plans/today') await plan.promise;
+      return { ok: true, status: 200, text: async () => JSON.stringify({ path }) };
+    } });
+    const options = { headers: { Authorization: 'Bearer member' } };
+    await client.request('/profile', options);
+    await client.request('/meal-posts/timeline', options);
+    await client.request('/dashboard', options);
+    const pendingPlan = client.request('/plans/today', options);
+    await client.request('/water', { ...options, method: 'POST' });
+    assert.equal(client.request('/plans/today', options), pendingPlan);
+    plan.resolve(); await pendingPlan;
+    await client.request('/profile', options);
+    await client.request('/meal-posts/timeline', options);
+    await client.request('/plans/today', options);
+    await client.request('/dashboard', options);
+    assert.equal(calls.filter((path) => path === '/dashboard').length, 2);
+    for (const path of ['/profile', '/meal-posts/timeline', '/plans/today']) assert.equal(calls.filter((item) => item === path).length, 1, path);
+  }
+});
+
+test('persisted responses enforce entry and byte budgets across restarts and reject oversized entries', async () => {
+  const { disk, makeCache } = persistentHarness();
+  const cache = makeCache();
+  for (let id = 0; id < 120; id++) await cache.saveCachedResponse(`/meal-posts/history?beforeId=${id}`, 'Bearer member', { id }, cache.cacheVersion('/meal-posts/history'));
+  assert.equal(disk.size, 101, 'one manifest and at most 100 responses');
+  assert.equal((await makeCache().readCachedResponse('/meal-posts/history?beforeId=0', 'Bearer member')).hit, false);
+  for (let id = 0; id < 20; id++) await cache.saveCachedResponse(`/profile?version=${id}`, 'Bearer member', 'x'.repeat(100000), cache.cacheVersion('/profile'));
+  const index = disk.get('mr-care.api-cache.v4:index');
+  assert.ok(index.reduce((total, entry) => total + entry.bytes, 0) <= 4 * 1024 * 1024);
+  await cache.saveCachedResponse('/profile/oversized', 'Bearer member', 'x'.repeat(200000), cache.cacheVersion('/profile'));
+  assert.equal((await cache.readCachedResponse('/profile/oversized', 'Bearer member')).hit, false);
+  await cache.invalidateCachedResponses(['profile']);
+  const reopened = makeCache();
+  assert.equal((await reopened.readCachedResponse('/profile?version=19', 'Bearer member')).hit, false);
+});
+
+test('a revoked response is evicted and a late read cannot repopulate an invalidated domain', async () => {
+  const { makeCache } = persistentHarness();
+  const cache = makeCache();
+  const path = '/shared-members/12/today';
+  const version = cache.cacheVersion(path);
+  await cache.saveCachedResponse(path, 'Bearer member', { private: true }, version);
+  await cache.invalidateCachedResponses(['access']);
+  await cache.saveCachedResponse(path, 'Bearer member', { private: true }, version);
+  assert.equal((await cache.readCachedResponse(path, 'Bearer member')).hit, false);
+  await cache.saveCachedResponse(path, 'Bearer member', { private: true }, cache.cacheVersion(path));
+  const client = loadModule('../src/services/api/client.web.js', { './responseCache': cache }, {
+    fetch: async () => ({ ok: false, status: 403, json: async () => ({ message: 'Revoked' }) }),
+  });
+  await assert.rejects(client.request(path, { headers: { Authorization: 'Bearer member' }, cachePolicy: 'network-only' }), /Revoked/);
+  assert.equal((await cache.readCachedResponse(path, 'Bearer member')).hit, false);
+});
+
 test('a fresh cached daily response becomes unavailable at Kolkata midnight', async () => {
   let now = Date.parse('2026-11-01T18:29:59Z');
   class Clock extends Date { static now() { return now; } }
@@ -12,6 +91,7 @@ test('a fresh cached daily response becomes unavailable at Kolkata midnight', as
     '../storage/encryptedStorage': {
       readEncryptedJson: async (key) => disk.get(key),
       writeEncryptedJson: async (key, value) => disk.set(key, value),
+      removeEncryptedKey: async (key) => { disk.delete(key); },
       removeEncryptedPrefix: async () => {}, clearEncryptedData: async () => {},
     },
   }, { Date: Clock });
@@ -49,6 +129,7 @@ test('API responses survive a cold start, stay account-scoped, become stale, and
     '../storage/encryptedStorage': {
       readEncryptedJson: async (key) => JSON.parse(disk.get(key) || 'null'),
       writeEncryptedJson: async (key, value) => { disk.set(key, JSON.stringify(value)); },
+      removeEncryptedKey: async (key) => { disk.delete(key); },
       removeEncryptedPrefix: async (prefix) => { [...disk.keys()].filter((key) => key.startsWith(prefix)).forEach((key) => disk.delete(key)); },
       clearEncryptedData: async () => { disk.clear(); },
     },

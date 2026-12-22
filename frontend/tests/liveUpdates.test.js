@@ -12,7 +12,7 @@ function harness() {
     abort() { this.aborted = true; }
     chunk(text) { this.responseText += text; this.onprogress(); }
   }
-  const module = loadModule('../src/services/api/liveUpdates.js', { './client': { API_URL: 'https://example.test/api' } }, {
+  const module = loadModule('../src/services/api/liveUpdates.js', { './client': { API_URL: 'https://example.test/api' }, './responseCache': { invalidateCachedResponses() {} } }, {
     XMLHttpRequest: Xhr, setTimeout: (fn, ms) => { const timer = { fn, ms }; timers.push(timer); return timer; },
     clearTimeout: (timer) => { if (timer) timer.cancelled = true; },
   });
@@ -56,9 +56,26 @@ test('expired credentials do not retry and changing accounts closes the old stre
   app.subscribeLiveUpdates('old', () => oldUpdates++);
   const xhr = app.connections[0]; xhr.status = 401; xhr.onload();
   assert.equal(app.timers.length, 0);
+  assert.equal(oldUpdates, 1, 'an unauthorized stream asks the active session to reconcile');
   const leave = app.subscribeLiveUpdates('new', () => {});
   assert.equal(xhr.aborted, true);
   xhr.status = 200; xhr.chunk('event: changed\ndata: 4\n\n');
-  assert.equal(oldUpdates, 0);
+  assert.equal(oldUpdates, 1);
   leave();
+});
+
+test('tagged events preserve scope and unknown or legacy payloads reconcile all domains', () => {
+  const app = harness(); const signals = [];
+  app.subscribeLiveUpdates('jwt', (tags) => signals.push(tags));
+  const xhr = app.connections[0];
+  xhr.chunk('event: ready\ndata: 1\n\n');
+  xhr.chunk('event: changed\ndata: {"revision":2,"tags":["today","leaderboard"]}\n\n');
+  assert.deepEqual(Array.from(signals[0]), ['today', 'leaderboard']);
+  xhr.chunk('event: changed\ndata: {"revision":3,"tags":["future-server-tag"]}\n\n');
+  xhr.chunk('event: changed\ndata: 4\n\n');
+  assert.equal(signals[1], null);
+  assert.equal(signals[2], null);
+  xhr.onload(); app.timers[0].fn();
+  app.connections[1].chunk('event: ready\ndata: 7\n\n');
+  assert.equal(signals.at(-1), null, 'missed events trigger a full reconciliation');
 });

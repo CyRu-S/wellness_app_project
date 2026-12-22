@@ -1,0 +1,187 @@
+{
+  "phase": 3,
+  "date": "2026-12-18",
+  "status": "complete",
+  "implemented": [
+    "V25 adds media assets, durable deletion tasks and nullable meal/profile asset references without editing V1-V24.",
+    "V26 enables PostgreSQL RLS and revokes public/anonymous access while preserving non-superuser table-owner access.",
+    "Validated database/filesystem/S3 configuration; explicit S3 failures never fall back to database writes.",
+    "File-backed normalization: JPEG/PNG/WebP decoding, source size/dimension limits, single processing slot, JPEG EXIF orientation, metadata removal, 1600px full image and 384px thumbnail.",
+    "Durable PENDING asset before provider upload; upload outside database transactions; atomic READY attachment after account recheck.",
+    "Meal idempotency, current-day/planned-meal checks, nutrition and notifications preserved; concurrent account mutations serialized.",
+    "Profile replacement and registration photos integrated; explicit deletion queues external locators in the business transaction, with legacy shared-reference protection.",
+    "Existing authenticated proxy URLs preserved; additive meal image version/content-type/size metadata.",
+    "Safe PostgreSQL preflight/backup/restore utility using libpq services, explicit identities, protected archives, checksum manifests, empty-destination guards and atomic restore.",
+    "Repository JVM commands consolidated; actual Railway dashboard command has not been changed."
+  ],
+  "importantFiles": [
+    "backend/src/main/java/com/wellnessapp/media/MediaProperties.java",
+    "backend/src/main/java/com/wellnessapp/media/MediaObjectStore.java",
+    "backend/src/main/java/com/wellnessapp/media/S3MediaObjectStore.java",
+    "backend/src/main/java/com/wellnessapp/media/FilesystemMediaObjectStore.java",
+    "backend/src/main/java/com/wellnessapp/media/ImageNormalizer.java",
+    "backend/src/main/java/com/wellnessapp/media/ExifOrientation.java",
+    "backend/src/main/java/com/wellnessapp/service/MediaStorageService.java",
+    "backend/src/main/java/com/wellnessapp/service/MealPostService.java",
+    "backend/src/main/java/com/wellnessapp/service/ProfileService.java",
+    "backend/src/main/java/com/wellnessapp/service/AuthService.java",
+    "backend/src/main/resources/db/migration/V25__media_asset_storage.sql",
+    "backend/src/main/java/db/migration/V26__protect_media_assets.java",
+    "backend/scripts/postgres_migration.py"
+  ],
+  "dependencies": {
+    "awsSdk": "2.57.3",
+    "awsTransport": "url-connection-client only; Apache/Netty/CRT runtime/transfer-manager not introduced by AWS",
+    "webpImageIo": "3.15.3",
+    "flyway": "11.20.3; PostgreSQL 18 compatibility",
+    "unchangedExistingApacheTransport": "web-push retains its pre-existing Apache httpasyncclient runtime dependency; this phase did not remove it"
+  },
+  "verification": {
+    "backend": {
+      "tests": 163,
+      "passed": 161,
+      "skipped": 2,
+      "failed": 0,
+      "errors": 0,
+      "explanation": "Default suite skips the two opt-in local PostgreSQL and S3 checks. Both passed in dedicated integration runs."
+    },
+    "frontend": {
+      "passed": 187,
+      "failed": 0
+    },
+    "package": "Maven test/package succeeded",
+    "postgres17": "Empty-schema migration and V24-to-V26 upgrade with fixture facts/legacy bytes preserved; non-superuser table owner tested. Final Flyway11.20.3 migration/RLS test also passed on fresh local PostgreSQL17.6.",
+    "postgres18": "Full real HTTP workflow on isolated PostgreSQL 18.1 plus filesystem store passed, including concurrent meal idempotency/profile replacements, revocation, image permissions, account deletion.",
+    "storageUnder192MiBHeap": "11 storage tests passed with -Xmx192m, including 12-megapixel normalization, actual WebP, JPEG orientation, malformed/truncated/bounded uploads, failed second object upload, rollback evidence, shared legacy reference, PG18 RLS and S3 emulator.",
+    "s3": "Local Moto 5.1.18 path-style emulator: SDK PUT/HEAD/GET/DELETE, SHA-256 metadata, content type and presigned GET without bearer header; missing reads and idempotent delete. No claim of real Railway data-plane verification.",
+    "migrationRehearsal": "Protected custom-format PG17 fixture backup restored into fresh local PG18 database; all 25 table counts matched. Latest utility also verified Flyway history and manifest counts. Repeat nonempty restore refused; dry-run creates no archive. Relational fixture also matched IDs, password hash, token version, meal foreign key, exact decimal nutrition, timestamp, completion, sequence state and original byte content.",
+    "migrationHashes": "All original V1-V24 SHA-256 values match Phase 1.",
+    "sourceData": "No production rows/photos exported or migrated in this phase.",
+    "packagedApplication": "Packaged JAR booted with exact repository Railway JVM settings (heap192m, metaspace128m) against local PostgreSQL18.1 and Moto. Health, login, 12-megapixel upload and authenticated S3 proxy download returned200; normalized image1600x1200. This is local fixture evidence, not a Railway performance measurement."
+  },
+  "railway": {
+    "authorizedByUser": "Create only PostgreSQL and image storage; user explicitly accepted Railway bucket usage charges on 2026-12-18.",
+    "projectId": "fe0290a7-3a55-4c41-b46e-a6b0838a0050",
+    "environmentId": "55154184-8bf9-451f-bc26-6b745afc54da",
+    "postgres": {
+      "name": "Postgres",
+      "serviceId": "d9cf2b0f-e8f7-4f4b-9c07-2d58226825db",
+      "image": "ghcr.io/railwayapp-templates/postgres-ssl:18",
+      "region": "sfo",
+      "replicas": 1,
+      "observedDeploymentStatus": "SUCCESS",
+      "databaseName": "wellness",
+      "volumeId": "61e2e372-8ce9-4b98-92c5-453271a69d2b",
+      "volumeMount": "/var/lib/postgresql/data",
+      "provisionedVolumeCapacityMB": 50000,
+      "capacityNote": "Template capacity; not a claim of 50GB used or billed. Storage billing depends on actual use.",
+      "observedBackupSchedules": [
+        "DAILY",
+        "WEEKLY",
+        "MONTHLY"
+      ],
+      "networking": "Private endpoint; no public TCP proxy in inspected configuration."
+    },
+    "bucket": {
+      "bucket": {
+        "id": "3bd97779-6d29-446b-8a78-0da2bdbae2d7",
+        "name": "Media"
+      },
+      "environment": {
+        "id": "55154184-8bf9-451f-bc26-6b745afc54da",
+        "name": "production"
+      },
+      "readOnly": false,
+      "endpoint": "https://t3.storageapi.dev",
+      "bucketName": "media-mhotabitg1-vfnymg97",
+      "region": "auto",
+      "urlStyle": "virtual-host",
+      "credentialsCreatedAt": "2026-12-18T16:11:02.409Z",
+      "valuesRedacted": true
+    },
+    "liveBackend": "No deployment, variable change, restart, resource-limit change or new production job. Latest backend deployment remains the pre-existing 2026-11-03 deployment.",
+    "dataCutover": "Not performed; ignored application-local.properties and live Supabase credentials not edited."
+  },
+  "decisionUpdates": [
+    "Use current verified official Railway PostgreSQL 18 template rather than manually modifying it to PG17 and losing managed support. Local PostgreSQL 17-to-18 restore and PG18 workflows verified; Flyway upgraded to 11.20.3.",
+    "Only provisioning of the specified database/bucket is authorized. Extra paid services, replicas, test environments or cloud jobs were not created."
+  ],
+  "remainingInLaterPhases": [
+    "Phase4 implements bounded resumable legacy image transfer, pending reconciliation/deletion workers and exact seven-day image expiry while preserving meal facts/profile images. These workers and read-time retention enforcement are not active yet.",
+    "Do not deploy Phase3 alone as the final retention rollout: the pre-existing twenty-one-day post deletion scheduler is changed in Phase4.",
+    "Registration email delivery still occurs inside its existing account transaction; durable email/provider transaction refactoring is scheduled for Phase5. Photo provider I/O has moved outside.",
+    "Presigned provider helper exists, but client ticket routes/direct downloads remain deferred to Phase6.",
+    "Railway OAuth withholds bucket secrets. The actual endpoint/signing region/address style were inspected, but real Railway PUT/GET/DELETE await secure credential setup; local SDK integration passed.",
+    "Production Supabase backup/restore, migration rehearsal with real source data, runtime role creation, sequence/reference integrity, provider smoke test and credential cutover remain separate operator/release gates.",
+    "Java25.0.1 executed locally with compiler release21; Java21 runtime and physical Android/iPhone testing remain pending.",
+    "192MiB test heap is not a production RSS or 35-member performance claim."
+  ],
+  "cleanup": {
+    "newMarkdownFiles": 0,
+    "newTestSourceFiles": 0,
+    "existingTests": "Extended existing regression files; preserved them.",
+    "temporaryArtifactsRemoved": true,
+    "removed": "Phase3 logs/reports, local PG17/PG18 binaries and databases, Moto/Python dependencies, generated test classes/reports/compiler tracking, backup fixtures outside the repository and Python cache. Own background processes stopped; production resources retained as requested."
+  },
+  "sources": [
+    "https://docs.railway.com/storage-buckets/billing",
+    "https://documentation.red-gate.com/flyway/reference/database-driver-reference/postgresql-database",
+    "https://raw.githubusercontent.com/flyway/flyway/flyway-11.20.3/flyway-database/flyway-database-postgresql/src/main/java/org/flywaydb/database/postgresql/PostgreSQLDatabase.java",
+    "https://github.com/haraldk/TwelveMonkeys/releases",
+    "https://github.com/aws/aws-sdk-java-v2/releases/tag/2.57.3"
+  ],
+  "implementationFingerprints": [
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/MediaProperties.java",
+      "sha256": "d6d763b711ff5ce988436937d9f59db006a914314391680406cecf79566039e9"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/MediaObjectStore.java",
+      "sha256": "2e4a889172e407767aa7cf668b9335e0e97aca19ed9352288bc3ac8a8e864d4c"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/S3MediaObjectStore.java",
+      "sha256": "d0a89c13e6e3595fe20dbba3364e2d1cfe57cddd55183bae3f31e7b54e009547"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/FilesystemMediaObjectStore.java",
+      "sha256": "9256a6e2d5b3cb3fd473450f57e698b170d39ed6398551a0231e2ebbfebee88c"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/ImageNormalizer.java",
+      "sha256": "1e40e911b94894a29f379636912f64db5700b4daffea1c55ddb4a7b699513b02"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/ExifOrientation.java",
+      "sha256": "d98841dd09c7cc065714dfb0f35386c9a6670ad0ba839c387c043aea7d92f6c3"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MediaStorageService.java",
+      "sha256": "c7db77ba141f4abf1dec03e351a15c1fe930c9824639db0c1d6f9d733add68c7"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MealPostService.java",
+      "sha256": "ab63cc049614b37050cd0454bd1c0c8f995fe567060c67a2791f5246bab24526"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/ProfileService.java",
+      "sha256": "4f34ed3c645732d0fb1fcd51efb3233b799eff9db28fb026cadc545207e44abc"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/AuthService.java",
+      "sha256": "5d99ee40b00f3bd4099ac9e19a25077bca9270533b5249e0d360f69f010ad5bf"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V25__media_asset_storage.sql",
+      "sha256": "70379f3690db94a838af6b8009c246342e52813846392e0554814eb73bc6073c"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V26__protect_media_assets.java",
+      "sha256": "e3c7dcbde7a9df2c7b5349c33fbdd7d36511a57ebe17f013161e1003cf46ea7a"
+    },
+    {
+      "path": "backend/scripts/postgres_migration.py",
+      "sha256": "b7f6635b955c616eeca5c7674d20c315f5a97180f6bdd04c970d17a61361ee1f"
+    }
+  ]
+}

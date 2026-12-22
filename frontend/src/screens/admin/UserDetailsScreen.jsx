@@ -1,3 +1,5 @@
+import useJournalHistory from '../../hooks/useJournalHistory';
+import JournalHistoryMore from '../../components/common/JournalHistoryMore';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '../../components/common/LocalizedText';
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from '../../components/common/ProtectedImage';
@@ -171,15 +173,14 @@ function Today({ plan, snapshot, token, onOpenPhoto }) {
   );
 }
 
-function History({ posts = [], days, token, retentionDays = 21, onOpenPhoto }) {
+function History({ posts = [], days, token, retentionDays = 7, onOpenPhoto }) {
   if (days) return <JournalHistory days={days} token={token} retentionDays={retentionDays} onOpenPhoto={onOpenPhoto} />;
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
-  const cutoff = startOfToday.getTime() - 21 * 24 * 60 * 60 * 1000;
   const previousPosts = posts
     .filter((post) => {
       const postedAt = new Date(post.postedAt).getTime();
-      return postedAt < startOfToday.getTime() && postedAt >= cutoff;
+      return postedAt < startOfToday.getTime();
     })
     .sort((first, second) => new Date(second.postedAt).getTime() - new Date(first.postedAt).getTime());
 
@@ -187,9 +188,9 @@ function History({ posts = [], days, token, retentionDays = 21, onOpenPhoto }) {
     <>
       <View style={styles.historyHeading}>
         <View><Text style={styles.cardEyebrow}>MEAL HISTORY</Text><Text style={styles.historyHeadingTitle}>Previous-day posts</Text></View>
-        <View style={styles.retentionPill}><Text style={styles.retentionText}>21 DAYS</Text></View>
+        <View style={styles.retentionPill}><Text style={styles.retentionText}>7 DAYS · PHOTOS</Text></View>
       </View>
-      <Text style={styles.historyIntro}>Only previous meal posts are kept here. Posts older than 21 days are removed automatically.</Text>
+      <Text style={styles.historyIntro}>Meal history and nutrition are kept. Photos expire after seven days.</Text>
       {previousPosts.length ? (
         <View style={styles.historyList}>
           {previousPosts.map((post, index) => (
@@ -211,7 +212,7 @@ function History({ posts = [], days, token, retentionDays = 21, onOpenPhoto }) {
           ))}
         </View>
       ) : (
-        <View style={styles.historyEmpty}><Text style={styles.historyEmptyTitle}>No previous posts</Text><Text style={styles.historyEmptyText}>Yesterday’s meal posts will appear here and remain available for 21 days.</Text></View>
+        <View style={styles.historyEmpty}><Text style={styles.historyEmptyTitle}>No previous posts</Text><Text style={styles.historyEmptyText}>Previous meal records and nutrition will appear here.</Text></View>
       )}
     </>
   );
@@ -252,9 +253,9 @@ function JournalHistory({ days, token, retentionDays, onOpenPhoto }) {
     <>
       <View style={styles.historyHeading}>
         <View><Text style={styles.cardEyebrow}>MEAL HISTORY</Text><Text style={styles.historyHeadingTitle}>Previous-day posts</Text></View>
-        <View style={styles.retentionPill}><Text style={styles.retentionText}>{retentionDays} DAYS</Text></View>
+        <View style={styles.retentionPill}><Text style={styles.retentionText}>{retentionDays} DAYS · PHOTOS</Text></View>
       </View>
-      <Text style={styles.historyIntro}>Previous meal posts remain available for {retentionDays} days, then their records and photos are removed automatically.</Text>
+      <Text style={styles.historyIntro}>{`Photos expire after ${retentionDays} days. Meal history and nutrition are kept.`}</Text>
       {days.length ? (
         <View style={styles.historyDays}>
           {days.map((day) => (
@@ -279,7 +280,7 @@ function JournalHistory({ days, token, retentionDays, onOpenPhoto }) {
                     onPress={() => onOpenPhoto(post)}
                     style={({ pressed }) => [styles.historyRow, index < day.posts.length - 1 && styles.historyRowDivider, pressed && styles.pressed]}
                   >
-                    {hasPhoto ? <Image source={protectedImageSource(post, token)} resizeMode="cover" style={styles.historyPhoto} /> : <View style={styles.historyPlaceholder}><Ionicons name="image-outline" size={22} color={adminColors.muted} /></View>}
+                    {hasPhoto ? <Image source={protectedImageSource(post, token, true)} resizeMode="cover" style={styles.historyPhoto} /> : <View style={styles.historyPlaceholder}><Ionicons name="image-outline" size={22} color={adminColors.muted} /></View>}
                     <View style={styles.historyCopy}>
                       <View style={styles.historyTitleRow}><Text style={styles.historyTitle}>{post.type}</Text><Text style={styles.historyTime}>{formatJournalClock(post.postedAt)}</Text></View>
                       <Text numberOfLines={1} style={styles.historyDetail}>{post.name}</Text>
@@ -485,7 +486,7 @@ function PhotoViewer({ meal, token, memberName, onClose, onDelete, deleting }) {
   const caloriesOnly = isManualProduct(meal) && !fixedNutrition?.macrosSpecified && !fixedNutrition?.fibreSpecified;
   const showsStandardMacros = !isManualProduct(meal) || fixedNutrition?.macrosSpecified;
   const nutritionOmitted = isUnlistedHerbalife(meal || {});
-  const source = meal ? protectedImageSource(meal, token) : null;
+  const source = meal ? protectedImageSource(meal, token, true) : null;
   return (
     <Modal visible={Boolean(meal)} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.photoBackdrop}>
@@ -525,6 +526,7 @@ export default function UserDetailsScreen({ route, navigation }) {
     [members, route.params, directMember],
   );
   const journal = useSelector((state) => selectAdminMemberJournal(state, member?.id ?? route.params?.id));
+  const history = useJournalHistory(journal, member?.id ? `/admin/users/${member.id}/journal/history` : null, token);
   const journalRequest = useSelector((state) => selectAdminMemberJournalRequest(state, member?.id ?? route.params?.id));
   const waterGoalRequest = useSelector((state) => selectAdminMemberWaterGoalRequest(state, member?.id));
   const profileMember = { ...member, ...(journal?.member || {}), id: member?.id, initials: member?.initials };
@@ -671,7 +673,7 @@ export default function UserDetailsScreen({ route, navigation }) {
         {!accessOverview.viewers.find((viewer) => viewer.id === member.id)?.assignedCount && <Text style={styles.planExplanation}>No shared access has been assigned.</Text>}
         <Pressable onPress={() => navigation.navigate('ManageMemberAccess', { viewerId: member.id })} style={styles.retryButton}><Text style={styles.retryText}>Manage access</Text></Pressable>
       </View>}
-      {segment === 'History' && (journal ? <History days={journal.history || []} token={token} retentionDays={journal.retentionDays || 21} onOpenPhoto={setSelectedPhoto} /> : <JournalState loading={journalLoading} error={journalRequest.error} onRetry={retryJournal} />)}
+      {segment === 'History' && (journal ? <><History days={history.days} token={token} retentionDays={journal.retentionDays || 7} onOpenPhoto={setSelectedPhoto} /><JournalHistoryMore history={history} /></> : <JournalState loading={journalLoading} error={journalRequest.error} onRetry={retryJournal} />)}
       {segment === 'Reports' && (journal ? <HealthReports reports={journal.healthReports || []} /> : <JournalState loading={journalLoading} error={journalRequest.error} onRetry={retryJournal} />)}
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: deletingMember, busy: deletingMember }} disabled={deletingMember} onPress={confirmDeleteMember} style={({ pressed }) => [styles.deleteMember, (pressed || deletingMember) && styles.pressed]}><Ionicons name="trash-outline" size={18} color={adminColors.coral} /><Text style={styles.deleteMemberText}>{deletingMember ? 'Deleting member account…' : 'Delete member account'}</Text></Pressable>
 

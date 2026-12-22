@@ -153,7 +153,12 @@ const remainingTeluguPhrases = {
   'Search members': 'సభ్యులను వెతకండి',
   'Search name, email, plan or goal': 'పేరు, ఇమెయిల్, ప్రణాళిక లేదా లక్ష్యాన్ని వెతకండి',
   'Your full name': 'మీ పూర్తి పేరు',
-  '21 DAYS': '21 రోజులు',
+  '7 DAYS · PHOTOS': '7 రోజులు · ఫోటోలు',
+  'Load older meals': 'పాత భోజన వివరాలను తెరవండి',
+  'Loading older meals': 'పాత భోజన వివరాలు తెరుచుకుంటున్నాయి',
+  'Could not load older meals': 'పాత భోజన వివరాలను తెరవలేకపోయాము',
+  'DAYS · PHOTOS': 'రోజులు · ఫోటోలు',
+  'MEAL HISTORY · PHOTOS': 'భోజన చరిత్ర · ఫోటోలు',
   'A new version of Mr_Care is ready. Finish any unsaved changes before updating.': 'Mr_Care కొత్త వెర్షన్ సిద్ధంగా ఉంది. అప్‌డేట్ చేసే ముందు సేవ్ చేయని మార్పులను పూర్తి చేయండి.',
   'A strong meal day with one clear hydration opportunity.': 'భోజన నమోదు బాగుంది; నీరు తాగే విషయంలో ఒక స్పష్టమైన అవకాశం ఉంది.',
   'ACCESS MAP': 'యాక్సెస్ పటం',
@@ -225,7 +230,7 @@ const remainingTeluguPhrases = {
   'No meal logs yet. Your chart will appear here.': 'ఇంకా భోజన నమోదులు లేవు. మీ చార్ట్ ఇక్కడ కనిపిస్తుంది.',
   'Notify admins after approval': 'ఆమోదం తర్వాత అడ్మిన్‌లకు తెలియజేయండి',
   'OF 30 MIN GOAL': '30 నిమిషాల లక్ష్యంలో',
-  'Only previous meal posts are kept here. Posts older than 21 days are removed automatically.': 'మునుపటి భోజన పోస్టులు మాత్రమే ఇక్కడ ఉంటాయి. 21 రోజుల కంటే పాతవి స్వయంచాలకంగా తొలగించబడతాయి.',
+  'Meal history and nutrition are kept. Photos expire after seven days.': 'భోజన చరిత్ర, పోషక విలువలు ఉంటాయి. ఫోటోలు ఏడు రోజుల తర్వాత తొలగించబడతాయి.',
   'Only you and your assigned coach can view these measurements.': 'ఈ కొలతలను మీరు, మీకు కేటాయించిన కోచ్ మాత్రమే చూడగలరు.',
   'Open Log when you are ready to add the photo.': 'ఫోటోను జోడించడానికి సిద్ధమైనప్పుడు నమోదు విభాగాన్ని తెరవండి.',
   'Opening permission details...': 'అనుమతి వివరాలు తెరుచుకుంటున్నాయి…',
@@ -296,7 +301,7 @@ const remainingTeluguPhrases = {
   'YOUR PROGRAM · DAILY SCHEDULE': 'మీ కార్యక్రమం · రోజువారీ షెడ్యూల్',
   'YOUR WELLNESS JOURNEY': 'మీ ఆరోగ్య ప్రయాణం',
   'YOUR WELLNESS TEAM': 'మీ ఆరోగ్య బృందం',
-  'Yesterday’s meal posts will appear here and remain available for 21 days.': 'నిన్నటి భోజన పోస్టులు ఇక్కడ కనిపించి 21 రోజుల వరకు అందుబాటులో ఉంటాయి.',
+  'Previous meal records and nutrition will appear here.': 'మునుపటి భోజన వివరాలు, పోషక విలువలు ఇక్కడ కనిపిస్తాయి.',
   'You are offline. Saved pages are available; reconnect to post meals or refresh.': 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. సేవ్ చేసిన పేజీలు అందుబాటులో ఉన్నాయి; భోజనం పోస్ట్ చేయడానికి లేదా రిఫ్రెష్ చేయడానికి మళ్లీ కనెక్ట్ అవ్వండి.',
   'You are the coach for the members shown here. Their today-only activity is read-only.': 'ఇక్కడ చూపిన సభ్యులకు మీరు కోచ్. వారి ఈ రోజు కార్యకలాపం చదవడానికి మాత్రమే అందుబాటులో ఉంటుంది.',
   'You can only view today’s wellness activity. Access is managed by your club admin.': 'మీరు ఈ రోజు ఆరోగ్య కార్యకలాపాన్ని మాత్రమే చూడగలరు. యాక్సెస్‌ను క్లబ్ అడ్మిన్ నిర్వహిస్తారు.',
@@ -339,6 +344,8 @@ export function translateUiText(language, value) {
   const leading = value.match(/^\s*/)?.[0] || '';
   const trailing = value.match(/\s*$/)?.[0] || '';
   const text = value.trim();
+  const retention = /^Photos expire after (\d+) days\. Meal history and nutrition are kept\.$/.exec(text);
+  if (retention) return `${leading}ఫోటోలు ${retention[1]} రోజుల తర్వాత తొలగించబడతాయి. భోజన చరిత్ర, పోషక విలువలు ఉంటాయి.${trailing}`;
   const translated = phraseMap[text] || normalizedMap.get(text.toLocaleLowerCase('en'));
   if (translated) return `${leading}${translated}${trailing}`;
   return value;

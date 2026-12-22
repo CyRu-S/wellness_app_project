@@ -1,3 +1,5 @@
+import useJournalHistory from '../../hooks/useJournalHistory';
+import JournalHistoryMore from '../../components/common/JournalHistoryMore';
 import { LocalizedText as Text } from '../../components/common/LocalizedText';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -48,7 +50,8 @@ export default function SharedMemberTodayScreen({ navigation, route }) {
   const memberId = route.params?.memberId;
   const fallbackName = route.params?.memberName || 'Member';
   const payload = access.sharedToday;
-  const journal = access.sharedJournal;
+  const journal = String(access.sharedJournal?.member?.id) === String(memberId) ? access.sharedJournal : null;
+  const history = useJournalHistory(journal, memberId ? `/shared-members/${memberId}/journal/history` : null, token);
   const [section, setSection] = useState('Today');
   const [now, setNow] = useState(() => Date.now());
   const nudge = access.sharedNudge || { status: 'idle' };
@@ -126,7 +129,7 @@ export default function SharedMemberTodayScreen({ navigation, route }) {
         {section === 'Today' ? <MemberTodaySnapshot snapshot={today} token={token} onOpenPhoto={openPhoto} showAccessNote /> : null}
         {section === 'Plan' ? <SharedPlanAccess canEdit={canAssignPlans} memberName={memberName} onOpen={() => navigation.navigate('SharedPlanEditor', { memberId, memberName })} /> : null}
         {section === 'Nudges' ? <SharedNudges memberName={memberName} options={(today?.nudges || []).filter((item) => !item.expiresAt || Date.parse(item.expiresAt) > now)} now={now} token={token} onMember={() => setSection('Today')} nudge={nudgeForMember ? nudge : null} onSend={sendNudge} /> : null}
-        {section === 'History' ? <SharedHistory days={journal?.history || []} retentionDays={journal?.retentionDays || 21} onOpenPhoto={openPhoto} /> : null}
+        {section === 'History' ? <><SharedHistory days={history.days} retentionDays={journal?.retentionDays || 7} onOpenPhoto={openPhoto} /><JournalHistoryMore history={history} /></> : null}
         {section === 'Reports' ? <SharedReports reports={journal?.healthReports || []} memberName={today?.member?.name || fallbackName} /> : null}
       </ScrollView>
       </PageRefresh>
@@ -164,7 +167,7 @@ function SharedNudges({ memberName, options, now, token, onMember, nudge, onSend
 
 function SharedHistory({ days, retentionDays, onOpenPhoto }) {
   return <View style={styles.detailSection}>
-    <Text style={styles.detailEyebrow}>MEAL HISTORY · {retentionDays} DAYS</Text>
+    <Text style={styles.detailEyebrow}>MEAL HISTORY · PHOTOS {retentionDays} DAYS</Text>
     <Text style={styles.detailTitle}>Previous check-ins</Text>
     <Text style={styles.detailCopy}>The same meal history available to the club admin is shared here.</Text>
     {days.map((day) => <View key={day.date} style={styles.day}>

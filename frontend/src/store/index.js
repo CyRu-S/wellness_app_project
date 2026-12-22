@@ -16,7 +16,7 @@ import { writeSession } from '../services/storage/sessionStorage';
 
 const combined = combineReducers({ auth, dashboard, plan, meals, activity, notifications, admin, profile, memberAccess, adminMemberJournal, leaderboard, toast });
 const reducer = (state, action) => {
-  if (action.type === 'app/hydrateCachedState' && state?.auth?.token && String(state.auth.user?.id) === String(action.payload?.userId)) {
+  if (action.type === 'app/hydrateCachedState' && state?.auth?.token === action.payload?.token && state?.auth?.token && String(state.auth.user?.id) === String(action.payload?.userId)) {
     const defaults = combined(undefined, { type: '@@INIT' });
     const hydrated = Object.fromEntries(Object.entries(action.payload.data).filter(([key]) => key !== 'auth' && key in defaults)
       .map(([key, value]) => [key, { ...defaults[key], ...value }]));

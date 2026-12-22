@@ -118,7 +118,10 @@ export const loadSharedMemberToday = createAsyncThunk(
       const data = await getSharedMemberToday(context.token, memberId);
       let journal = null;
       try { journal = await getSharedMemberJournal(context.token, memberId); }
-      catch { /* Today remains available if the extended journal cannot be loaded. */ }
+      catch (error) {
+        if ([401, 403, 404].includes(error.status)) throw error;
+        // The authorized today response remains usable during a journal outage.
+      }
       return { source: context.source, memberId: Number(memberId), data, journal };
     } catch (error) {
       return rejectWithValue({
@@ -220,6 +223,12 @@ const memberAccessSlice = createSlice({
         state.sharedMembersStatus = 'failed';
         state.sharedMembersError = { message, status: action.payload?.status || null };
         state.sharedRequest = { status: 'failed', error: message };
+        if ([401, 403, 404].includes(action.payload?.status)) {
+          state.shared = { total: 0, members: [] };
+          state.sharedMembers = { total: 0, members: [] };
+          state.todayByMemberId = {};
+          state.sharedToday = null; state.sharedJournal = null;
+        }
       })
       .addCase(loadSharedMemberToday.pending, (state, action) => {
         state.sharedTodayStatus = 'loading';
@@ -251,8 +260,8 @@ const memberAccessSlice = createSlice({
           memberId: payload.memberId ?? Number(action.meta.arg),
           revoked: payload.status === 404,
         };
-        if (payload.status === 404) {
-          delete state.todayByMemberId[payload.memberId];
+        if ([401, 403, 404].includes(payload.status)) {
+          delete state.todayByMemberId[payload.memberId ?? Number(action.meta.arg)];
           state.sharedToday = null;
           state.sharedJournal = null;
         }
@@ -295,7 +304,7 @@ const memberAccessSlice = createSlice({
         const memberId = Number(action.meta.arg);
         if (state.attentionReadIds[memberId] !== action.meta.requestId) return;
         delete state.attentionReadIds[memberId];
-        if (action.payload?.status !== 404) return;
+        if (![401, 403, 404].includes(action.payload?.status)) return;
         delete state.todayByMemberId[memberId];
         if (Number(state.sharedToday?.member?.id) === memberId) {
           state.sharedToday = null; state.sharedJournal = null; state.sharedTodayStatus = 'failed';

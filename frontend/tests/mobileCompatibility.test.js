@@ -51,6 +51,10 @@ test('photo sources preserve native content URIs and version keys, and do not le
   assert.equal(remote.uri, 'http://local:8080/api/profile/photo?v=server-key&photoVersion=123');
   assert.equal(remote.headers.Authorization, 'Bearer secret');
   assert.equal(profileImageSource('https://elsewhere.test/photo', 'secret').headers, undefined);
+  const { protectedImageSource } = loadModule('../src/utils/memberJournal.js', { '../services/api/client': { API_URL: 'https://api.test/api' } });
+  const meal = { imageExpiresAt: new Date(Date.now() + 60000).toISOString() };
+  assert.equal(protectedImageSource({ ...meal, imageUrl: '/api/meal-posts/1/image' }, 'secret').headers.Authorization, 'Bearer secret');
+  assert.equal(protectedImageSource({ ...meal, imageUrl: 'https://bucket.test/photo.jpg' }, 'secret').headers, undefined);
 });
 
 test('native protected images download with authorization before rendering', async () => {
@@ -65,17 +69,17 @@ test('native protected images download with authorization before rendering', asy
   };
   const { default: ProtectedImage } = loadModule('../src/components/common/ProtectedImage.jsx', {
     react,
-    'react-native': { Image: 'Image', Platform: { OS: 'android' } },
+    'react-native': { Image: 'Image', Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove() {} }) } },
+    '../../services/api/liveUpdates': { subscribeLiveUpdates: () => () => {} },
     '../../services/storage/protectedImageCache': { cachedProtectedImage: async (uri, authorization) => {
       downloaded = { uri, authorization };
       return { uri: 'file:///private-photo.img' };
-    } },
-  });
-  const source = { uri: 'http://192.168.1.20:8080/api/meal-posts/7/image', headers: { Authorization: 'Bearer secret' } };
+    }, expireProtectedImage: async () => {} },
+  }, { setTimeout: () => 1, clearTimeout: () => {} });
+  const source = { uri: `http://192.168.1.20:8080/api/meal-posts/7/image?expires=${Date.now()+60000}`, headers: { Authorization: 'Bearer secret' } };
   const firstRender = ProtectedImage({ source });
   assert.equal(firstRender.props.source, null, 'native image waits for its authenticated local copy');
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(downloaded.uri, source.uri);
   assert.equal(downloaded.authorization, 'Bearer secret');
   assert.equal(resolved.image.uri, 'file:///private-photo.img');
@@ -135,4 +139,61 @@ test('duplicate GETs share one fetch, persist settled data, and never share acro
   assert.equal(calls, 5, 'settled GET responses are served from the account cache');
   await request('/profile', { ...options, cachePolicy: 'network-only' });
   assert.equal(calls, 6, 'session validation bypasses the cache');
+});
+
+test('mounted protected photos are hidden and evicted at expiry and on foreground', async () => {
+  let now = 2000000000000, slots = [], slot = 0, first = true, timer, foreground, evictions = 0;
+  class FakeDate extends Date { static now() { return now; } }
+  const cleanups = [];
+  const react = { __esModule: true, default: { createElement: (type, props) => ({ type, props }) },
+    useState: (initial) => { const i = slot++; if (!(i in slots)) slots[i] = initial; return [slots[i], (value) => { slots[i] = value; }]; },
+    useRef: (value) => ({ current: value }), useEffect: (effect) => { if (first) { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); } },
+  };
+  const { default: Component } = loadModule('../src/components/common/ProtectedImage.jsx', {
+    react, 'react-native': { Image: 'Image', Platform: { OS: 'android' }, AppState: { addEventListener: (_, fn) => { foreground = fn; return { remove() {} }; } } },
+    '../../services/api/liveUpdates': { subscribeLiveUpdates: () => () => {} },
+    '../../services/storage/protectedImageCache': { cachedProtectedImage: async () => ({ uri: 'file://private.jpg' }), expireProtectedImage: async () => { evictions++; } },
+  }, { Date: FakeDate, setTimeout: (fn) => { timer = fn; return 1; }, clearTimeout() {} });
+  const source = { uri: `https://example.test/api/meal-posts/9/image?expires=${now+1000}`, headers: { Authorization: 'Bearer a' } };
+  const render = () => { slot = 0; const tree = Component({ source }); first = false; return tree; };
+  render(); await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(render().props.source.uri, 'file://private.jpg');
+  now += 1000; timer();
+  assert.equal(render().props.source, null);
+  foreground('active');
+  assert.ok(evictions >= 1);
+  cleanups.forEach((cleanup) => cleanup());
+});
+
+test('shared cached images reconcile permission online on mount, foreground and grant changes', async () => {
+  let changed, foreground, status = 200, rendered, downloads = 0, evictions = 0;
+  const checks = [], cleanups = [];
+  const Component = loadModule('../src/components/common/ProtectedImage.jsx', {
+    react: { __esModule: true, default: { createElement: (type, props) => ({ type, props }) },
+      useState: () => [null, (value) => { rendered = value; }], useRef: (value) => ({ current: value }),
+      useEffect: (effect) => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); } },
+    'react-native': { Image: 'Image', Platform: { OS: 'android' }, AppState: { addEventListener: (_, fn) => { foreground = fn; return { remove() {} }; } } },
+    '../../services/api/liveUpdates': { subscribeLiveUpdates: (_, fn) => { changed = fn; return () => {}; } },
+    '../../services/storage/protectedImageCache': {
+      cachedProtectedImage: async () => { downloads++; return { uri: 'file://cached.jpg' }; },
+      expireProtectedImage: async () => { evictions++; },
+    },
+  }, { fetch: async (uri, options) => { checks.push({ uri, options }); return { ok: status === 200, status }; } }).default;
+  Component({ source: { uri: `https://example.test/api/meal-posts/4/image?expires=${Date.now()+60000}`,
+    headers: { Authorization: 'Bearer viewer' }, revalidate: true } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(rendered.image.uri, 'file://cached.jpg');
+  changed(['today']);
+  assert.equal(checks.length, 1, 'water updates leave image access and bytes untouched');
+  foreground('active');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(downloads, 2);
+  status = 404; changed(['access']);
+  assert.equal(rendered, null, 'hide cached bytes while checking permission');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(rendered, null);
+  assert.equal(downloads, 2);
+  assert.equal(evictions, 1);
+  assert.ok(checks.every(({ options }) => options.method === 'HEAD' && options.cache === 'no-store'));
+  cleanups.forEach((cleanup) => cleanup());
 });

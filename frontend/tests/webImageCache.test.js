@@ -39,3 +39,19 @@ test('web photo downloads queue at three and old account downloads cannot refill
   assert.ok(results.every((result) => result.message === 'Image cache was cleared'));
   assert.equal(reads.length, 3, 'queued downloads from an old account never reach the network');
 });
+
+test('web meal images expire at the deadline while profile photos remain available', async () => {
+  let now = 2000000000000, downloads = 0;
+  class FakeDate extends Date { static now() { return now; } }
+  const cache = loadModule('../src/services/storage/protectedImageCache.web.js', { 'expo-crypto': crypto }, {
+    Date: FakeDate, URL: { createObjectURL: () => 'blob:test' },
+    fetch: async () => { downloads++; return { ok: true, blob: async () => ({ size: 100 }) }; },
+  });
+  const meal = `https://example.test/api/meal-posts/9/image?expires=${now+1000}`;
+  await cache.cachedProtectedImage(meal, 'Bearer a');
+  now += 1000;
+  await assert.rejects(cache.cachedProtectedImage(meal, 'Bearer a'), /expired/);
+  await assert.rejects(cache.cachedProtectedImage('https://example.test/api/meal-posts/9/image', 'Bearer a'), /expired/);
+  await cache.cachedProtectedImage('https://example.test/api/profile/photo?v=one', 'Bearer a');
+  assert.equal(downloads, 2);
+});

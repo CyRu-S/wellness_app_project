@@ -1,4 +1,19 @@
 import { API_URL } from './client';
+import { invalidateCachedResponses } from './responseCache';
+
+const KNOWN_TAGS = new Set(['today', 'meals', 'history', 'plan', 'activity', 'profile', 'notifications', 'directory',
+  'access', 'shared', 'journal', 'attention', 'leaderboard', 'hydration', 'products']);
+
+export function parseLiveChange(data) {
+  try {
+    const value = JSON.parse(data);
+    if (value && typeof value === 'object' && value.revision != null) {
+      const tags = Array.isArray(value.tags) && value.tags.length && value.tags.every((tag) => KNOWN_TAGS.has(tag)) ? value.tags : null;
+      return { revision: String(value.revision), tags };
+    }
+  } catch { /* Older servers send a plain revision. */ }
+  return { revision: data, tags: null };
+}
 
 // One shared authenticated stream per focused account. XMLHttpRequest supports
 // incremental text on both React Native and browsers without a native plugin.
@@ -15,7 +30,11 @@ function start(token) {
       if (finished || state.stopped) return;
       finished = true;
       // Invalid sessions must sign in again; do not hammer an unauthorized endpoint.
-      if ([401, 403].includes(xhr.status)) return;
+      if ([401, 403].includes(xhr.status)) {
+        invalidateCachedResponses();
+        state.listeners.forEach((listener) => listener(null, xhr.status));
+        return;
+      }
       state.failures += 1;
       state.timer = setTimeout(connect, Math.min(60000, 1000 * (2 ** Math.min(state.failures, 6))));
     };
@@ -27,13 +46,19 @@ function start(token) {
       while ((end = buffer.indexOf('\n\n')) >= 0) {
         const frame = buffer.slice(0, end); buffer = buffer.slice(end + 2);
         const event = frame.match(/^event:\s*(.+)$/m)?.[1];
-        const revision = frame.match(/^data:\s*(.+)$/m)?.[1];
-        if (!['ready', 'changed'].includes(event) || !revision) continue;
+        const data = frame.match(/^data:\s*(.+)$/m)?.[1];
+        if (!['ready', 'changed'].includes(event) || !data) continue;
+        const { revision, tags } = parseLiveChange(data);
         state.failures = 0;
         if (state.revision !== revision) {
           const initialReady = event === 'ready' && state.revision === null;
           state.revision = revision;
-          if (!initialReady) state.listeners.forEach((listener) => listener());
+          if (!initialReady) {
+            // Reconnection has no replay log, so reconcile all domains on ready.
+            const affected = event === 'ready' ? null : tags;
+            invalidateCachedResponses(affected);
+            state.listeners.forEach((listener) => listener(affected));
+          }
         }
       }
       // Server rotates streams after five minutes. Also bound retained XHR text

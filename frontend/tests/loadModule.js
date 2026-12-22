@@ -19,6 +19,9 @@ export function loadModule(path, dependencies, globals = {}) {
         const LocalizedTextInput = () => null;
         return { __esModule: true, default: LocalizedText, LocalizedText, LocalizedTextInput };
       }
+      if (name.endsWith('/mealImageExpiry')) return loadModule('../src/utils/mealImageExpiry.js', {}, globals);
+      if (name.endsWith('/cacheTags')) return loadModule('../src/services/api/cacheTags.js', {}, globals);
+      if (name === './requestTransport') return loadModule('../src/services/api/requestTransport.js', dependencies, globals);
       assert.ok(name in dependencies, `Unexpected dependency: ${name}`); return dependencies[name];
     }, ...globals });
   return exports;

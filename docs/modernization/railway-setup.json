@@ -1,0 +1,20 @@
+{
+  "updatedOn": "2026-12-22",
+  "status": "Railway hosts only mr-care-api. The unused Railway Postgres service, postgres-volume and Media bucket were removed on 2026-12-22. Supabase holds the application database and private media.",
+  "backend": "The API start command matches backend/railway.toml. Verify the actual deployment commit, health and memory before enabling cleanup.",
+  "database": "Keep existing Supabase connection. Database fallback still stores new photos until S3 is enabled.",
+  "storageAfterVerification": {
+    "MEDIA_STORAGE_BACKEND": "s3",
+    "S3_ENDPOINT": "https://vqxibibjliqpzxxwlnuo.storage.supabase.co/storage/v1/s3",
+    "S3_BUCKET": "media",
+    "S3_PATH_STYLE": true,
+    "S3_REGION": "Use project signing region",
+    "credentials": "Set S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY on server only."
+  },
+  "sequence": [
+    "Recheck private image coverage on V24 with supabase_cutover.py --inventory. Refresh the transfer under a write freeze.",
+    "Verify a current backup. A previous online snapshot restored successfully and migrated from V24 through V29 on a private local instance.",
+    "After approved deployment, verify V29, private S3 reads and access checks. Review a same-project supabase_cutover.py dry run. Keep restored-target utilities separate.",
+    "After explicit approval, link verified copies, confirm counts and access, then handle expired and unattached objects separately. Keep original bytes until rollback requirements have been met."
+  ]
+}

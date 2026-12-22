@@ -1,0 +1,141 @@
+{
+  "phase": 7,
+  "date": "2026-12-22",
+  "changes": [
+    "Spring Boot 4.2.1 and Jackson 3, updated frontend lockfile",
+    "Bounded account and peer authentication limits, request IDs, protected request and operation metrics, authorized metadata-only meal image HEAD",
+    "160 MiB heap, four DB connections, 14 Tomcat threads, 1200 px images and 256 px thumbnails, bounded cleanup",
+    "Supabase path-style S3 support. Private media bucket created and verified empty. JPEG, PNG and WebP up to 10 MiB."
+  ],
+  "supabaseSnapshot": {
+    "databaseBytes": 802426003,
+    "mediaTableAllocatedBytes": 740999168,
+    "eligibleObjects": 528,
+    "eligibleBytes": 73625741,
+    "warning": "Database exceeds 500 MB. No production media or database migration performed."
+  },
+  "verification": {
+    "maven": "169 passed, 2 optional skipped. After final media changes targeted PostgreSQL 17 and media run passed 17 with 2 optional skips (S3 emulator and separate PG fixture). Separate 160 MiB forks required after shared JVM exhausted heap creating 12 MP test fixture.",
+    "frontend": "201 tests passed, lint and web and Android exports passed.",
+    "benchmark": "Local Windows JDK 25 H2 synthetic HTTP, before final HEAD and media metrics edits. 35 concurrent members, 840 successes, 0 failures, p95 138.60 ms. Mean idle 318.99 MiB, load peak 339.89 MiB, recovery peak 340.68 MiB.",
+    "dependencies": "OSV returned no findings for 198 checked Maven and pinned Python entries. npm audit reduced 29 to 17 remaining (12 high, 5 moderate). Breaking downgrades deferred."
+  },
+  "migrationFingerprints": [
+    {
+      "path": "backend/src/main/resources/db/migration/V1__init.sql",
+      "sha256": "29611798d1264ef7ad256181ce0697cd02254188ecb65384048d5c4f7abcd960"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V2__member_access_and_shared_activity.sql",
+      "sha256": "d5620892d0693a215d30c4106382cb51a7dd7e54b7a056692221a1736e727753"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V3__member_water_goal.sql",
+      "sha256": "e7a257324e04a0f7e291071b69ba5dad1fb4488ee2b345b3d9c30012cce849e9"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V4__profile_photos.sql",
+      "sha256": "18bd6e0d2c432a3f25315d7da05ff5bbe210601c5b1ccd506562c601ea53dd9b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V5__persistent_member_workflows.sql",
+      "sha256": "c7fbfbd24a196ad64932533b9c8011b7336c92b1ae74f9b47e43e6085a6f2a88"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V6__protect_supabase_tables.java",
+      "sha256": "6cb642fcc552f005d6306001269b5b480b923afb66a90a7e44a0b07dead1457a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V7__android_push_notifications.sql",
+      "sha256": "8771409aa470af0e92ea9d890343d1f950d678ef81876ffb20b8be29e0782a70"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V8__protect_push_tables.java",
+      "sha256": "aa4bd393eecb7851b131c25122b3e567a01bf44e98407518cee96eb2e2670be1"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V9__notification_workflows.sql",
+      "sha256": "a227726af3560476895bb51d73bbdee5e5591d5605a96dedb1589b483fdd5d79"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V10__secure_authentication.sql",
+      "sha256": "4535607bdb7d5a7ecdb95192924d300ccb0b018cdd06feb98830e6052d2e6a8e"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V11__email_verification.sql",
+      "sha256": "dda01cb2e4b743a8e1272d5a1d155dd1ac8ea232f18e84096e42fbfbe4e87498"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V12__decimal_meal_post_nutrition.sql",
+      "sha256": "bc3e3a561b0bfd2c2a707c58849370792fa435599ff0add87fb3e97e873da493"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V13__remove_admin_push_test_notifications.sql",
+      "sha256": "1f8afe3600a8587375a38ba615643069e63b8fecf1805d4715f94626b63b058a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V14__admin_profile_details.sql",
+      "sha256": "81d2d928597395a9ba76566383b4044f1c8b8dd4b3ef7b2dca2cbdc40a389300"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V15__web_push_subscriptions.sql",
+      "sha256": "eb750151bd3792787518a3642cf45b2e87ba9ef447fdd5c4d0658bc5b6bc419f"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V16__admin_read_indexes.sql",
+      "sha256": "9bed672043054dc60e3ea011f6b5945d5d65446a1db43090586533be38861cab"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V17__health_reports_habits_and_followups.sql",
+      "sha256": "26f99c165b6355dcbee247aa89b9b1e295d76399fa7a817197617628423f4682"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V18__notification_sound_and_quiet_defaults.sql",
+      "sha256": "c3e283dd6e3baccfbdaa8b9774c8d585fda7e16c72588375755be725ab664a1b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V19__notification_master_switch.sql",
+      "sha256": "c33341a38b375775068fabc8f75e2c927b3d7cf412c2f23e04b2411037e93566"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V20__durable_member_nudge_cooldown.sql",
+      "sha256": "a8fa27e1f1c9ae764d0551595ab8392fcf5d9888703f3ab5c334b85e6d522545"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V21__push_delivery_timing.sql",
+      "sha256": "37f7b8fff7e9df2044c25b169267de7a258d288ac87e81810a1ea972ed076b51"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V22__daily_adherence_targets.sql",
+      "sha256": "bda82cc6581f78e68b1b0cab5353facda235463a232607c8ac255cc8a8211d56"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V23__coach_plan_permissions_and_z_drink.sql",
+      "sha256": "940bca13095926f27a63ce2de0b32f28490b981d54870d314ba8512d6ce8d452"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V24__plan_view_access_and_daily_care_index.sql",
+      "sha256": "c9aa60eb7eadf29a231fd88a515881b9e578a4e4139940c53ce4f46e88aa884e"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V25__media_asset_storage.sql",
+      "sha256": "70379f3690db94a838af6b8009c246342e52813846392e0554814eb73bc6073c"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V26__protect_media_assets.java",
+      "sha256": "e3c7dcbde7a9df2c7b5349c33fbdd7d36511a57ebe17f013161e1003cf46ea7a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V27__media_retention_and_legacy_tracking.sql",
+      "sha256": "5115aab88296fb4be9763aff86d75c6a9410e487e46f8fb25607684ec0e3b398"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V28__history_indexes_and_delivery_leases.sql",
+      "sha256": "2b498db17c19c0844155051ebd979feef952f08a2a17ce970838bb0fa95dd373"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V29__protect_account_email_outbox.java",
+      "sha256": "90aa6b1d42f86f5f56c4dcff4e524fc29a5029e6153bc418a1372b6963284acd"
+    }
+  ]
+}

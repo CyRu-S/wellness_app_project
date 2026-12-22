@@ -22,7 +22,7 @@ module.exports = ({ config }) => {
   // The root .easignore includes the local Android client config in CLI build uploads.
   // Git/CI builds without that untracked file can use an EAS file environment variable.
   if (process.env.EAS_BUILD_PLATFORM === 'android' && (!firebasePath || !fs.existsSync(firebasePath))) {
-    throw new Error('Android push build requires google-services.json. Keep frontend/google-services.json in the CLI upload via the root .easignore, or set GOOGLE_SERVICES_JSON as a FILE variable in the EAS environment selected by eas.json. See docs/android-push-notifications.md.');
+    throw new Error('Android push build requires google-services.json. Keep frontend/google-services.json in the CLI upload via the root .easignore, or set GOOGLE_SERVICES_JSON as a FILE variable in the EAS environment selected by eas.json. See frontend/README.md (Android push setup).');
   }
   if (firebasePath && fs.existsSync(firebasePath)) {
     let firebase;

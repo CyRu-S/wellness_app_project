@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as toolkit from '@reduxjs/toolkit';
-import { loadModule } from './loadModule.js';
+import { loadModule, deferred } from './loadModule.js';
 
 function setup() {
   const values = new Map();
@@ -14,11 +14,13 @@ function setup() {
     },
   });
   let profileError = null;
+  let profileRead = null;
   const auth = loadModule('../src/store/slices/authSlice.js', {
     '@reduxjs/toolkit': toolkit,
     '../../services/api/authApi': { login: async () => ({ token: 'jwt', id: 4, name: 'Member', email: 'member@example.com', role: 'USER', status: 'ACTIVE' }), register: async () => ({}) },
     '../../services/notifications/pushNotifications': { revokePushBeforeLogout: async () => {} },
     '../../services/api/profileApi': { getProfile: async () => {
+      if (profileRead) return profileRead;
       if (profileError) throw profileError;
       return { id: 4, name: 'Member', role: 'USER', profileImageUrl: null };
     } },
@@ -28,7 +30,7 @@ function setup() {
     '../../services/storage/persistedState': { cancelPersistedState: async () => {} },
   });
   const makeStore = () => toolkit.configureStore({ reducer: { auth: auth.default } });
-  return { auth, makeStore, values, setProfileError: (value) => { profileError = value; } };
+  return { auth, makeStore, values, setProfileError: (value) => { profileError = value; }, setProfileRead: (value) => { profileRead = value; } };
 }
 
 test('manual sign-in is restored from encrypted storage after a cold start', async () => {
@@ -60,4 +62,22 @@ test('expired server session is deleted and explicit sign-out stays bootstrapped
   await reopened.dispatch(auth.validateRestoredSession());
   assert.equal(reopened.getState().auth.user, null);
   assert.equal(values.size, 0);
+});
+
+test('late session validation cannot replace or sign out a newly selected account', async () => {
+  for (const revoked of [false, true]) {
+    const { auth, makeStore, setProfileRead } = setup();
+    const store = makeStore();
+    await store.dispatch(auth.signIn({}));
+    const pending = deferred();
+    setProfileRead(pending.promise);
+    const validating = store.dispatch(auth.validateRestoredSession());
+    store.dispatch({ type: auth.signIn.fulfilled.type, payload: { token: 'new-session', id: 7, role: 'USER', status: 'ACTIVE', name: 'New account' } });
+    if (revoked) pending.reject(Object.assign(new Error('Old token revoked'), { status: 401 }));
+    else pending.resolve({ id: 4, role: 'USER', name: 'Old account' });
+    await validating;
+    assert.equal(store.getState().auth.token, 'new-session');
+    assert.equal(store.getState().auth.user.id, 7);
+    assert.equal(store.getState().auth.user.name, 'New account');
+  }
 });

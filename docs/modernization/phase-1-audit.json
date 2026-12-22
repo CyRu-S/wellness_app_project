@@ -1,0 +1,235 @@
+{
+  "phase": 1,
+  "date": "2026-12-14",
+  "status": "complete",
+  "scope": "Repository audit and achievable local baseline. No production operations or application behavior changes.",
+  "evidenceFile": "phase-1-baseline.json",
+  "reviewMethod": "Repository-wide file and configuration inventory, schema/index review, focused source tracing of media, retention, authentication, permissions, data aggregation, caching, live updates, background delivery and platform storage; existing tests, builds and local load harness. This is not a formal penetration test or proof that every execution path is defect-free.",
+  "currentArchitecture": {
+    "backend": "Spring Boot 3.5.7 MVC modular monolith, Java 21 target, JPA/Hibernate plus JDBC media storage, PostgreSQL driver, Flyway V1-V24, Caffeine, JWT and BCrypt.",
+    "frontend": "Expo 58, React Native 0.88, React 19.3, Redux Toolkit, custom fetch cache, lazy navigation, Android native application and a separately exported PWA.",
+    "media": "Both meal and profile photographs go through MediaStorageService into media_objects.content BYTEA. Meal metadata is embedded in meal_posts; profile metadata is embedded in user_profiles. Protected GET endpoints return image bytes through the backend.",
+    "authentication": "JWT signature/version validation and an account lookup on each authenticated request. Account status and shared-member grants remain server-authoritative.",
+    "caching": "Workspace and leaderboard Caffeine caches with synchronized loading; encrypted persistent API/Redux state; native persistent photo files; bounded web blob photo cache. Mutation invalidation is generally broad.",
+    "liveUpdates": "Authenticated SSE with small revision signals, heartbeat, connection limits and coalescing; one shared client stream per account. Server state and revision tracking are process-local.",
+    "notifications": "Durable PostgreSQL delivery queue, bounded SKIP LOCKED claims, Expo and optional Web Push transports, retries and receipt reconciliation; separate scheduler pools.",
+    "infrastructure": "Railway backend configuration exists. Local Compose uses PostgreSQL 17. Database connection is configurable through DB_URL, DB_USER and DB_PASSWORD. No repository implementation for Railway S3 storage or a safe full database migration workflow exists.",
+    "timezone": "Application defaults to Asia/Kolkata through APP_TIME_ZONE and an injected Clock/ZoneId. Client response-day caches and live synchronization hard-code Asia/Kolkata; AI quota accounting uses UTC."
+  },
+  "coverage": [
+    {"area": "Controllers, DTOs and errors", "evidence": ["backend/src/main/java/com/wellnessapp/controller", "backend/src/main/java/com/wellnessapp/dto", "backend/src/main/java/com/wellnessapp/exception"], "result": "Role-protected admin routes, validated request DTOs and explicit error mapping; legacy list/image contracts must remain compatible."},
+    {"area": "Persistence and schema", "evidence": ["backend/src/main/java/com/wellnessapp/entity", "backend/src/main/java/com/wellnessapp/repository", "backend/src/main/resources/db/migration", "backend/src/main/java/db/migration"], "result": "Existing relational constraints, date indexes, batch projections and PostgreSQL-only RLS migrations; hashes recorded without changing migrations."},
+    {"area": "Authentication and authorization", "evidence": ["backend/src/main/java/com/wellnessapp/config/SecurityConfig.java", "backend/src/main/java/com/wellnessapp/security", "backend/src/main/java/com/wellnessapp/service/MemberAccessService.java", "backend/src/main/java/com/wellnessapp/service/AuthService.java", "backend/src/main/java/com/wellnessapp/service/PasswordResetService.java"], "result": "Immediate account/version checks and explicit member grant checks must survive caching and storage changes; public auth abuse protection needs work."},
+    {"area": "Images and retention", "evidence": ["backend/src/main/java/com/wellnessapp/service/MediaStorageService.java", "backend/src/main/java/com/wellnessapp/service/MealPostService.java", "backend/src/main/java/com/wellnessapp/service/ProfileService.java", "backend/src/main/java/com/wellnessapp/service/MealPostRetentionService.java", "frontend/src/utils/preparePhotoUpload.js", "frontend/src/utils/preparePhotoUpload.web.js", "frontend/src/components/common/ProtectedImage.jsx"], "result": "Database binary transfers, whole-record deletion, incomplete expiry enforcement and platform-specific preparation are confirmed in source."},
+    {"area": "Reports, member journals and adherence", "evidence": ["backend/src/main/java/com/wellnessapp/service/AdminWorkspaceService.java", "backend/src/main/java/com/wellnessapp/service/AdminMemberJournalService.java", "backend/src/main/java/com/wellnessapp/service/WeeklyAdherenceService.java", "backend/src/main/java/com/wellnessapp/service/LeaderboardSnapshotService.java", "backend/src/test/java/com/wellnessapp/AdminReadPerformanceTests.java"], "result": "Several existing projections and batch reads are effective. Admin SQL counts remain constant between one and thirty fixture members; historical streak input is still unbounded."},
+    {"area": "Redux, API calls, screens and hooks", "evidence": ["frontend/src/store", "frontend/src/services/api", "frontend/src/screens", "frontend/src/hooks/usePageRefresh.js", "frontend/src/hooks/useLiveSync.js"], "result": "Request deduplication, optimistic updates, focused refreshes and some virtualization already exist. Broad write/event invalidation and large screens warrant targeted improvements."},
+    {"area": "Device storage and PWA", "evidence": ["frontend/src/services/storage", "frontend/pwa/service-worker.template.js", "frontend/src/services/pwa", "frontend/scripts/build-web.mjs", "frontend/scripts/verify-pwa.mjs"], "result": "Encrypted JSON and account-scoped image identity are present. Service worker excludes authenticated/API media. Native image persistence lacks expiry and a disk budget."},
+    {"area": "External calls and background jobs", "evidence": ["backend/src/main/java/com/wellnessapp/ai/GeminiFoodAnalysisClient.java", "backend/src/main/java/com/wellnessapp/service/AiMealAnalysisService.java", "backend/src/main/java/com/wellnessapp/service/PushDeliveryWorker.java", "backend/src/main/java/com/wellnessapp/service/PasswordResetMailService.java", "backend/src/main/java/com/wellnessapp/config/ReminderSchedulingConfig.java"], "result": "AI allocation/concurrency guards and shared HTTP transport are worth preserving. Push and account email calls can retain transactions during provider waits."},
+    {"area": "Builds, operations and dependencies", "evidence": ["backend/pom.xml", "backend/railway.toml", "backend/railpack.json", "frontend/package.json", "frontend/package-lock.json", "frontend/eas.json", "frontend/app.config.js", "backend/scripts"], "result": "Tests, packaging and both platform exports pass locally. JVM startup settings conflict; no tracked CI workflow was found; dependency and production migration verification remain necessary."}
+  ],
+  "findings": [
+    {
+      "id": "AUD-01", "priority": "high", "phase": 3, "status": "open",
+      "title": "PostgreSQL is still the binary image store",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/MediaStorageService.java:41", "backend/src/main/resources/db/migration/V5__persistent_member_workflows.sql:9"],
+      "observation": "New uploads insert BYTEA and every uncached photo read retrieves content from the database before the backend serves it. Small photos use getBytes; larger photos are spooled to a temporary file.",
+      "impact": "Image reads necessarily contribute database transfer volume and backend traffic. The reported 21 GB Supabase usage was supplied by the user; source alone cannot attribute all of it to photographs.",
+      "candidateAction": "Introduce private object storage and a legacy read fallback; measure real image sizes and request frequency before predicting savings."
+    },
+    {
+      "id": "AUD-02", "priority": "high", "phase": 4, "status": "open",
+      "title": "Retention deletes meal records and nutrition",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/MealPostRetentionService.java:31", "backend/src/main/java/com/wellnessapp/entity/MealPost.java", "backend/src/main/java/com/wellnessapp/service/AdminWorkspaceService.java"],
+      "observation": "Cleanup calls posts.deleteAll on expired posts. Calories and macros live on those posts. Planned meals retain only some separate facts; outside-food posts have no planned meal backup.",
+      "impact": "Changing the existing duration to seven alone would accelerate historical data loss and change statistics.",
+      "candidateAction": "Preserve meal_posts and original posted_at; expire only their media through an additive schema and API change."
+    },
+    {
+      "id": "AUD-03", "priority": "high", "phase": 4, "status": "open",
+      "title": "Expiry is neither seven days nor enforced when reading",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/AdminMemberJournalService.java:27", "backend/src/main/java/com/wellnessapp/service/MealPostService.java:35", "backend/src/main/java/com/wellnessapp/service/MealPostService.java:121", "backend/src/main/java/com/wellnessapp/scheduler/MealPostRetentionScheduler.java"],
+      "observation": "Retention uses a 21-day local-midnight cutoff and a daily scheduled job. Image lookup checks authorization but not image age. Exactly-on-cutoff images survive the strict less-than query.",
+      "impact": "A delayed job leaves old photos accessible; calendar-day cutoff is not exactly seven elapsed days.",
+      "candidateAction": "Use original posted_at plus configured duration, enforce now >= expires_at on every read, and independently retry physical cleanup. Do not apply this rule to profile photos."
+    },
+    {
+      "id": "AUD-04", "priority": "high", "phase": 4, "status": "open",
+      "title": "Client image caches can outlive permission or retention changes",
+      "evidence": ["frontend/src/services/storage/protectedImageCache.js", "frontend/src/services/storage/protectedImageCache.web.js", "frontend/src/components/common/ProtectedImage.jsx"],
+      "observation": "Native files persist across restarts with no expiry or disk limit. Web blobs have a size budget but no age expiry. Existing cache hits bypass an authorization network read; mounted images have no expiry timer.",
+      "candidateAction": "Carry explicit meal-media expiry into rendering and account-scoped caches, evict expired content, bound native disk use, and reconcile permission changes. Preserve unexpired profile caching. Offline copies cannot be remotely revoked instantly while a device is disconnected."
+    },
+    {
+      "id": "AUD-05", "priority": "high", "phase": 3, "status": "open",
+      "title": "Object storage needs a durable consistency protocol",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/MediaStorageService.java:98", "backend/src/main/java/com/wellnessapp/service/ProfileService.java:55", "backend/src/main/java/com/wellnessapp/service/MealPostService.java:82", "backend/src/main/java/com/wellnessapp/service/AuthService.java"],
+      "observation": "Storage calls run inside current relational transactions. deleteQuietly discards failure details; there is no persistent retry queue for media. Database storage currently benefits from one database transaction, which S3 will not share.",
+      "candidateAction": "Design upload finalization and durable cleanup before replacing the store. Cover outer rollback, registration photos, concurrent replacements, duplicate requests, uncertain provider responses and reference preservation."
+    },
+    {
+      "id": "AUD-06", "priority": "high", "phase": 3, "status": "open",
+      "title": "Upload validation checks headers and magic bytes, not decoded dimensions",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/MediaStorageService.java", "backend/src/main/java/com/wellnessapp/service/AiMealAnalysisService.java"],
+      "observation": "JPEG/PNG/WebP signatures and 10 MiB limits exist, but there is no decoded image validation, maximum pixel count or server-side EXIF removal. Upload storage allocates the full byte array.",
+      "candidateAction": "Add bounded image inspection/normalization compatible with the selected formats; reject malformed or oversized images without introducing decompression memory spikes."
+    },
+    {
+      "id": "AUD-07", "priority": "medium", "phase": 6, "status": "open",
+      "title": "Browser photo preparation intentionally preserves large supported images",
+      "evidence": ["frontend/src/utils/preparePhotoUpload.js", "frontend/src/utils/preparePhotoUpload.web.js"],
+      "observation": "Native preparation resizes to 1600 pixels and JPEG quality 0.8. Web bypasses canvas for supported files up to 10 MiB to avoid Safari HDR black-image defects, so dimensions and metadata can remain large. There are no separate thumbnails.",
+      "candidateAction": "Preserve the Safari compatibility workaround; evaluate reliable server normalization and thumbnails rather than blindly forcing browser canvas conversion. Verify Gemini quality before changing image compression."
+    },
+    {
+      "id": "AUD-08", "priority": "high", "phase": 6, "status": "open",
+      "title": "Mutations clear unrelated cached API data",
+      "evidence": ["frontend/src/services/api/client.js", "frontend/src/services/api/client.web.js", "frontend/src/services/api/responseCache.js"],
+      "observation": "Most writes invalidate every persisted response before and after the request. Tokens scope cache keys; request generations guard in-flight data. TTLs exist but persistence has no global disk entry budget.",
+      "candidateAction": "Keep deduplication and generation safety while introducing explicit dependency invalidation and bounded persistent storage; retain auth and permission invalidation."
+    },
+    {
+      "id": "AUD-09", "priority": "medium", "phase": 6, "status": "open",
+      "title": "Live changes often refresh every connected account",
+      "evidence": ["backend/src/main/java/com/wellnessapp/config/LiveUpdateConfig.java", "backend/src/main/java/com/wellnessapp/service/LiveUpdateService.java", "frontend/src/hooks/usePageRefresh.js", "frontend/src/hooks/useLiveSync.js"],
+      "observation": "The mutation interceptor broadcasts generic changed events and clears server read caches. Clients reconcile whole configured page groups. Targeted account signaling exists but most domain signals are not granular.",
+      "candidateAction": "Add affected-domain/account signals with compatibility for old generic listeners; preserve foreground recovery, reconnection, account checks and shared-coach freshness."
+    },
+    {
+      "id": "AUD-10", "priority": "medium", "phase": 5, "status": "open",
+      "title": "Growing collections have incomplete pagination",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/MealPostService.java:32", "backend/src/main/java/com/wellnessapp/service/AdminWorkspaceService.java:30", "backend/src/main/java/com/wellnessapp/service/NotificationService.java:17", "backend/src/main/java/com/wellnessapp/service/ActivityService.java"],
+      "observation": "Meal history returns a whole 21-day window, member directories return all active members, member notifications are capped at thirty without continuation, and activity history loads the thirty-day window. Date bounds help, but they do not provide stable continuation.",
+      "candidateAction": "Add additive paged history endpoints with stable timestamp/id order. Keep genuinely bounded today views simple. Revisit member directory paging only in a way that preserves current full-club summaries."
+    },
+    {
+      "id": "AUD-11", "priority": "medium", "phase": 5, "status": "open",
+      "title": "Streak calculation loads all consumed dates",
+      "evidence": ["backend/src/main/java/com/wellnessapp/repository/MealRepository.java:20", "backend/src/main/java/com/wellnessapp/service/AdminWorkspaceService.java:62"],
+      "observation": "allConsumedDates selects every distinct member/date with a consumed meal. Other report paths already use bounded date ranges and scalar projections.",
+      "candidateAction": "Measure realistic PostgreSQL history and query plans, then derive the same streak without materializing all historical member dates. Do not truncate history arbitrarily and change streak results."
+    },
+    {
+      "id": "AUD-12", "priority": "medium", "phase": 5, "status": "open",
+      "title": "Some entity associations still load eagerly",
+      "evidence": ["backend/src/main/java/com/wellnessapp/entity/Plan.java:12", "backend/src/main/java/com/wellnessapp/repository/MealRepository.java", "backend/src/main/java/com/wellnessapp/service/LeaderboardSnapshotService.java"],
+      "observation": "Several associations use default eager loading; leaderboard preparation still materializes entity sets. Admin performance tests already show constant query counts at one versus thirty members.",
+      "candidateAction": "Optimize only demonstrated excess entities/queries with projections or explicit fetch plans. No evidence justifies declaring every admin path an N+1 problem."
+    },
+    {
+      "id": "AUD-13", "priority": "high", "phase": 5, "status": "open",
+      "title": "Push transport and account email retain database transactions",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/PushDeliveryWorker.java:174", "backend/src/main/java/com/wellnessapp/service/PushDeliveryWorker.java:227", "backend/src/main/java/com/wellnessapp/service/PasswordResetService.java:39", "backend/src/main/java/com/wellnessapp/service/AuthService.java:42"],
+      "observation": "Push workers hold selected row locks and transactions across Web Push/Expo HTTP calls and receipt checks. Password reset and registration transactions include email delivery. The configured pool has five connections.",
+      "candidateAction": "Introduce short durable claim/finalize transactions with leases or equivalent correctness protection, and a retry-safe account email strategy. Preserve delivery deduplication, revocation checks and OTP semantics."
+    },
+    {
+      "id": "AUD-14", "priority": "high", "phase": 7, "status": "open",
+      "title": "Public authentication has no repository-level abuse limiter",
+      "evidence": ["backend/src/main/java/com/wellnessapp/controller/AuthController.java", "backend/src/main/java/com/wellnessapp/config/SecurityConfig.java", "backend/src/main/java/com/wellnessapp/service/PasswordResetService.java", "backend/src/main/java/com/wellnessapp/service/FoodAnalysisRateLimiter.java"],
+      "observation": "OTP attempt/resend limits and per-account AI quotas exist. No general login/registration/password-reset request throttle was found. An external gateway may exist but was not inspected.",
+      "candidateAction": "Add bounded, testable protection proportionate to one backend replica; account for trusted-proxy addressing and avoid account enumeration or permanent lockouts."
+    },
+    {
+      "id": "AUD-15", "priority": "high", "phase": 7, "status": "open",
+      "title": "Frontend dependency audit reports current advisories",
+      "evidence": ["frontend/package-lock.json", "phase-1-baseline.json#frontendDependencyAudit"],
+      "observation": "npm audit returned eighteen affected package entries, including a critical Windows cross-spawn advisory. These counts include transitive/build tooling and propagated parent entries; they are not eighteen demonstrated production exploits.",
+      "candidateAction": "Trace runtime versus tooling reachability, upgrade compatible packages and rerun builds. Do not run audit fix --force: suggested fixes include downgrading Expo to 52 and react-native-svg to 10."
+    },
+    {
+      "id": "AUD-16", "priority": "high", "phase": 7, "status": "open",
+      "title": "Backend dependencies need supported patch and advisory review",
+      "evidence": ["backend/pom.xml", "phase-1-baseline.json#backendDependencies", "https://tomcat.apache.org/security-10.html", "https://spring.io/security/cve-2026-59331/"],
+      "observation": "Resolved versions include Boot 3.5.7, Spring Framework 6.2.12, Security 6.5.6, Tomcat 10.1.48 and PostgreSQL driver 42.7.8. Official advisories include affected Tomcat ranges containing this version. Exact exploitability depends on connector/proxy configuration. The sampled Spring RSocket advisory is not applicable to this MVC application because no RSocket support was found.",
+      "candidateAction": "Run a complete Java dependency/advisory scan and select a currently supported compatible patch path; do not infer exploitability solely from a version match."
+    },
+    {
+      "id": "AUD-17", "priority": "high", "phase": 3, "status": "open",
+      "title": "Database migration tooling and PostgreSQL checks are missing",
+      "evidence": ["backend/scripts/database_admin.py", "backend/src/main/java/db/migration/V6__protect_supabase_tables.java", "backend/src/main/java/db/migration/V8__protect_push_tables.java", "backend/src/main/resources/application.properties"],
+      "observation": "Existing admin utilities inspect or delete application records; they are not a full pg_dump/pg_restore cutover workflow. PostgreSQL-only Flyway migrations enable RLS without application policies. Application behavior depends on the database role/ownership; H2 skips these migrations.",
+      "candidateAction": "Inventory source versions/extensions/roles/RLS, use secure full backups and isolated restore rehearsal, preserve Flyway and sequences, compare row counts and references, then perform only an approved cutover. Do not run reset-members or cleanup-verification against production for this audit."
+    },
+    {
+      "id": "AUD-18", "priority": "medium", "phase": 3, "status": "open",
+      "title": "Railway runtime configuration has conflicting JVM commands",
+      "evidence": ["backend/railway.toml", "backend/railpack.json"],
+      "observation": "railway.toml sets Xms32m, SerialGC and TieredStopAtLevel=1. railpack.json sets Xms64m and omits those GC/JIT choices. Both cap heap at 192 MiB. Dashboard overrides and deployed Java version are unverified.",
+      "candidateAction": "Choose one effective startup configuration after measuring heap, native memory, latency and container limits. Do not mistake Xmx for total process RAM. Keep an always-running replica for scheduled reminders/SSE unless architecture changes explicitly support sleeping."
+    },
+    {
+      "id": "AUD-19", "priority": "medium", "phase": 7, "status": "open",
+      "title": "Operational visibility lacks request and provider latency distributions",
+      "evidence": ["backend/src/main/java/com/wellnessapp/controller/AdminPerformanceController.java", "backend/src/main/java/com/wellnessapp/service/RuntimeMemoryMetrics.java", "backend/src/main/java/com/wellnessapp/service/RuntimeMemoryReporter.java", "backend/pom.xml", "backend/src/main/java/com/wellnessapp/controller/HealthController.java"],
+      "observation": "Admin-only metrics already expose memory/GC, threads, Hikari and cache counters. Health reports process UP without a dependency check. No general request latency histogram, correlation ID, media failure counters or comprehensive scheduled-job metrics were found.",
+      "candidateAction": "Extend bounded protected metrics and safe structured logs using the existing stack or minimal justified dependencies. Separate liveness from dependency readiness."
+    },
+    {
+      "id": "AUD-20", "priority": "medium", "phase": 6, "status": "open",
+      "title": "Large screens and duplicated API clients raise maintenance cost",
+      "evidence": ["frontend/src/screens/admin/UserDetailsScreen.jsx", "frontend/src/screens/user/SharedPlanEditorScreen.jsx", "frontend/src/services/api/client.js", "frontend/src/services/api/client.web.js", "frontend/src/screens/admin/AdminMembersScreen.jsx"],
+      "observation": "Admin member details combine many panels and editing workflows. Native/web request pipelines duplicate most logic. Some growing collections render with map; shared-member lists already use FlatList and navigation is lazy.",
+      "candidateAction": "Extract cohesive modules and share transport behavior while preserving platform URL resolution. Use render measurements and virtualization where needed; do not add blanket memoization or rewrite Redux."
+    },
+    {
+      "id": "AUD-21", "priority": "high", "phase": 8, "status": "open",
+      "title": "Passing tests encode the previous retention policy",
+      "evidence": ["backend/src/test/java/com/wellnessapp/AdminMemberJournalIntegrationTests.java:83", "backend/src/test/java/com/wellnessapp/service/MealPostRetentionBatchTests.java", "backend/src/test/java/com/wellnessapp/MemberAccessApiIntegrationTests.java:142", "frontend/tests"],
+      "observation": "Current tests explicitly expect twenty-one-day record deletion and no image storage abstraction exists. Full baseline suite passes, but cannot validate future object cleanup, checksum migration, historical preservation or exact seven-day boundaries.",
+      "candidateAction": "Validate new retention and failure behavior during implementation, including exact boundaries, profile exemption, historical totals, concurrency, failed deletion, cache expiry and already-expired legacy migration. Remove phase-generated test files after successful verification per the user's latest instruction."
+    },
+    {
+      "id": "AUD-22", "priority": "medium", "phase": 8, "status": "open",
+      "title": "Local verification differs materially from production",
+      "evidence": ["backend/src/test/resources/application.properties", "docker-compose.yml", "backend/scripts/memory_benchmark.py", "phase-1-baseline.json"],
+      "observation": "Tests and the local benchmark use H2. Java 25 is installed, not a verified Java 21 runtime. Docker engine was unavailable, pg tools were absent, and no Android SDK environment was configured. Native Hermes export passes but is not an APK/device test.",
+      "candidateAction": "Add a PostgreSQL/S3 staging rehearsal and verify the intended production JDK/runtime and installed clients before cutover. Record unmet checks honestly."
+    },
+    {
+      "id": "AUD-23", "priority": "medium", "phase": 6, "status": "open",
+      "title": "Frontend retention language promises deletion of records",
+      "evidence": ["frontend/src/screens/admin/UserDetailsScreen.jsx:174", "frontend/src/screens/user/SharedMemberTodayScreen.jsx:129", "frontend/src/i18n/displayTranslations.js:228"],
+      "observation": "UI fallbacks and translations hard-code twenty-one days; journal language says records and photos are removed. Those contracts must change alongside backend retention.",
+      "candidateAction": "Use authoritative media expiry/retention metadata, show historical entries without photos, and update translations consistently without redesigning the interface."
+    },
+    {
+      "id": "AUD-24", "priority": "medium", "phase": 7, "status": "open",
+      "title": "Current live state and quotas assume a single backend replica",
+      "evidence": ["backend/src/main/java/com/wellnessapp/service/LiveUpdateService.java", "backend/src/main/java/com/wellnessapp/service/FoodAnalysisRateLimiter.java", "backend/src/main/java/com/wellnessapp/config/ReadCacheConfig.java"],
+      "observation": "SSE clients, revisions, read caches and Gemini rate limits are process-local. Queue row locking handles some notification concurrency, but does not synchronize live state between replicas.",
+      "candidateAction": "Keep one replica for the current workload and document the boundary; require a separate measured design before multiple replicas. No current evidence justifies Redis."
+    }
+  ],
+  "existingOptimizationsToPreserve": [
+    "spring.jpa.open-in-view=false; Hibernate fetch batching of 32, JDBC batch size of 25 and ordered updates.",
+    "Five-connection Hikari pool, connection/query/socket timeouts and constrained HTTP workers.",
+    "Compressed JSON responses; scalar report projections and fixed-count batch member/adherence queries.",
+    "Synchronized Caffeine loading and bounded short TTL caches; existing 35-member concurrent cache test.",
+    "Disk-backed multipart handling and temporary-file media downloads that release the DB connection before slow delivery; this does not prove PostgreSQL driver memory is bounded.",
+    "Gemini image concurrency and allocation reservations before Base64 construction, reusable HTTP transport and per-account quotas.",
+    "JWT token-version and status enforcement, BCrypt hashes, hashed OTPs and member grant authorization.",
+    "Account-scoped encrypted response/state storage, in-flight deduplication, stale-read fallback and logout generation guards.",
+    "Bounded three-at-a-time web image downloads and 16 MiB blob cache; native cache priming after upload.",
+    "Service-worker shell versioning and explicit exclusion of authenticated API/media responses.",
+    "Lazy navigation and existing FlatList views; optimistic hydration and activity updates.",
+    "Durable push retries, device registration identity, bounded claims and separate scheduling pools."
+  ],
+  "migrationAndDeploymentGates": [
+    "Phase 2 must settle dual-read storage, media authorization, expiry, cleanup consistency and installed-client compatibility before implementation.",
+    "Use additive migrations and preserve applied V1-V24 checksums.",
+    "A source dump and verified restore, version/extension/role/RLS review, row counts, foreign-key checks, sequence checks and Flyway comparison are required before production cutover.",
+    "Existing images require bounded, resumable, idempotent transfer with dry-run, checksum/size checks, retrieval verification and progress reporting.",
+    "Keep legacy bytes until migration verification and explicit production approval; do not switch database or deploy automatically.",
+    "Presigned URLs cannot be revoked immediately after issue; expiry and permission tradeoffs must be explicit.",
+    "No physical iPhone/Android testing, production latency, exact database egress savings, backup recovery success or successful deployment is claimed."
+  ],
+  "officialDocumentationChecks": [
+    {"url": "https://docs.railway.com/storage-buckets", "checkedOn": "2026-12-14", "observation": "Private S3-compatible buckets and presigned transfers are documented; lifecycle deletion rules exist. Reverify details at implementation."},
+    {"url": "https://docs.railway.com/storage-buckets/billing", "checkedOn": "2026-12-14", "observation": "Buckets use public networking. Backend-to-bucket upload traffic counts as service egress; free bucket egress does not mean all backend transfers are free."},
+    {"url": "https://docs.railway.com/storage-buckets/uploading-serving", "checkedOn": "2026-12-14", "observation": "Direct signed downloads and backend proxying are documented alternatives; choose after compatibility and revocation evaluation."},
+    {"url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m", "checkedOn": "2026-12-14", "observation": "Confirms the Windows cross-spawn batch invocation advisory reported by npm; local dependency presence is not proof of exploitability."},
+    {"url": "https://tomcat.apache.org/security-10.html", "checkedOn": "2026-12-14", "observation": "Tomcat 10.1.48 falls in published affected ranges, including CVE-2026-24880; proxy preconditions have not been verified. CVE-2025-61795 was already fixed before this resolved version."},
+    {"url": "https://spring.io/security/cve-2026-59331/", "checkedOn": "2026-12-14", "observation": "The RSocket authentication advisory has no identified reachable feature in this MVC repository. A full backend advisory scan is still pending."}
+  ],
+  "phaseExit": "Repository audit and available local baseline complete. All runtime improvements remain pending their assigned phases. Stop here until the user requests Phase 2."
+}

@@ -1,0 +1,51 @@
+{
+  "checkedOn": "2026-12-18",
+  "mode": "Read-only Railway MCP inspection",
+  "project": {
+    "id": "fe0290a7-3a55-4c41-b46e-a6b0838a0050",
+    "name": "Mr_Care",
+    "workspaceName": "My Projects"
+  },
+  "environment": {
+    "id": "55154184-8bf9-451f-bc26-6b745afc54da",
+    "name": "production",
+    "isEphemeral": false
+  },
+  "backend": {
+    "id": "3a90a6ff-6149-4881-a122-99a4ad017186",
+    "name": "mr-care-api",
+    "regions": [
+      "sfo"
+    ],
+    "replicas": 1,
+    "rootDirectory": "/backend",
+    "sourceRepo": "CyRu-S/wellness_app_project",
+    "sourceBranch": "main",
+    "buildCommand": "mvn -B -DskipTests clean package",
+    "startCommand": "java -XX:MaxRAMPercentage=50.0 -jar target/*.jar",
+    "latestRecordedDeployment": {
+      "id": "c34ca571-44f0-49e9-8f9a-2f291017e1eb",
+      "status": "SUCCESS",
+      "createdAt": "2026-11-03T16:11:17.511Z",
+      "url": null
+    },
+    "databaseVariableNamesPresent": true
+  },
+  "existingDatabaseServices": [],
+  "buckets": [],
+  "stagedChangesPresent": false,
+  "findings": [
+    "Production currently contains one mr-care-api service in sfo with one replica; no Railway database, bucket or volume was present in this environment.",
+    "The effective dashboard start command uses MaxRAMPercentage=50.0. It differs from both repository startup definitions; the Phase 1 SerialGC/192 MiB experiment is not the observed production configuration.",
+    "Database, bucket creation and all credential/deployment changes remain pending. No secret values were requested.",
+    "Provision Postgres in sfo beside the current backend. Verify bucket placement availability separately and keep credential signing REGION distinct from service placement region."
+  ],
+  "operationsPerformed": [
+    "list_projects",
+    "list_services",
+    "get_service_config",
+    "describe_environment"
+  ],
+  "cloudMutationsPerformed": [],
+  "secretsRead": false
+}

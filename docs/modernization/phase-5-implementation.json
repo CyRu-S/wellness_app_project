@@ -1,0 +1,178 @@
+{
+  "phase": 5,
+  "scope": "Database queries, meal history pagination, and provider transaction boundaries. Verification used local synthetic data and mocked delivery providers.",
+  "implemented": [
+    "Dashboard and admin streaks return one scalar per member and use indexed existence checks that stop at the first missing day. The seed preserves the existing today-or-yesterday rule.",
+    "Meal and journal pages order by posting timestamp and ID. They default to 20 items, cap the request at 100 and look ahead by one row to determine whether another page exists.",
+    "Admin and coach journals request a bounded first page and load older meals on demand. The member timeline loads today and fills the three recent slots from earlier days as needed. Previously installed clients can use the original response shapes.",
+    "Push claims and finalization use short transactions and expire after two minutes. Provider sends and receipt lookups run between those transactions. A result only finalizes the row if its claim still matches.",
+    "Registration, verification resends and password resets enqueue account emails durably alongside the OTP record. Each delivery attempt uses the same code for that job. The database stores the OTP hash and a job reference. A worker retries temporary failure with bounded backoff until the code expires.",
+    "The account email scheduler has one dedicated worker when email is enabled. Expo receipt polling uses the existing push scheduler.",
+    "V28 adds indexes, delivery leases and the email outbox. V29 applies PostgreSQL row-level security to the outbox. The backup utility recognizes the new table."
+  ],
+  "readEvaluation": {
+    "mealsAndGalleries": "Paginated journal and meal history. Today and the three recent timeline items have a separate bounded path.",
+    "memberDirectories": "Existing access-scoped and batched queries retained. Admin statement counts are constant across the tested 1 and 30 members.",
+    "notifications": "Member inbox already capped at 30. Admin inbox is scoped to the current application day.",
+    "activityAndHealthReports": "Activity history already covers 30 days and health history is capped at 52 measurements.",
+    "indexes": "Cursor seeks use the added composite history index. The existing narrower history index served the old array query in the observed plan."
+  },
+  "verification": {
+    "backend": {
+      "total": 169,
+      "passed": 167,
+      "skippedInDefaultSuite": 2,
+      "failed": 0,
+      "package": "passed"
+    },
+    "postgresql": {
+      "version": "18.1 localhost",
+      "passed": 3,
+      "checks": [
+        "Full HTTP permissions and workflow",
+        "Stable cursors across identical timestamps and new inserts",
+        "Expired push lease recovery and concurrent worker exclusion",
+        "Push and receipt calls outside transactions",
+        "Email failure followed by same-code retry outside a transaction",
+        "V24-to-V29 upgrade with fixture preservation"
+      ],
+      "outboxRls": {
+        "rlsEnabled": true,
+        "forced": false,
+        "unrelatedRoleSelect": false,
+        "flyway": "29"
+      }
+    },
+    "frontend": {
+      "testsPassed": 192,
+      "lint": "passed",
+      "pwa": "passed with 52 precache entries and an example API URL",
+      "androidHermesExport": "passed on this workstation"
+    },
+    "adminStatements": {
+      "memberCount": [
+        1,
+        30
+      ],
+      "members": [
+        29,
+        29
+      ],
+      "workspace": [
+        43,
+        43
+      ],
+      "attention": [
+        4,
+        4
+      ]
+    },
+    "measurement": {
+      "method": "Nine warm local PostgreSQL executions per query with client fetch time and EXPLAIN ANALYZE BUFFERS. Fixture contains 60 synthetic members, 43,800 posts, 87,600 scheduled meal rows and 40 active members.",
+      "scope": "Synthetic database query measurements only. Admin endpoint latency and production performance remain to be measured.",
+      "results": {
+        "oldStreak": {
+          "rows": 39847,
+          "medianClientMs": 57.559,
+          "executionMsSinglePlan": 40.517,
+          "indexes": []
+        },
+        "newStreak": {
+          "rows": 40,
+          "medianClientMs": 5.079,
+          "executionMsSinglePlan": 2.647,
+          "indexes": [
+            "idx_meals_user_consumed_date"
+          ]
+        },
+        "oldHistory": {
+          "rows": 1460,
+          "medianClientMs": 10.89,
+          "executionMsSinglePlan": 1.412,
+          "indexes": [
+            "idx_meal_posts_user_posted"
+          ]
+        },
+        "firstHistoryPage": {
+          "rows": 21,
+          "medianClientMs": 1.237,
+          "executionMsSinglePlan": 0.19,
+          "indexes": [
+            "idx_meal_posts_posted"
+          ]
+        },
+        "nextHistoryPage": {
+          "rows": 21,
+          "medianClientMs": 0.884,
+          "executionMsSinglePlan": 0.039,
+          "indexes": [
+            "idx_meal_posts_user_history"
+          ]
+        }
+      }
+    },
+    "migrationIntegrity": "V1 through V27 match the prior recorded SHA256 fingerprints."
+  },
+  "operatingNotes": [
+    "The first email attempt follows the commit during the request. A temporary provider failure leaves the account request committed so the retry worker can deliver the same code.",
+    "The retry code uses a key dedicated to account email and derived from the configured JWT secret. Keep that secret stable while live OTPs are pending.",
+    "Push and mail providers can accept a message immediately before a network failure or process stop. Delivery retries therefore have at-least-once semantics.",
+    "Production migration and deployment remain at the agreed cutover checkpoint."
+  ],
+  "implementationFingerprints": [
+    {
+      "path": "backend/src/main/resources/db/migration/V28__history_indexes_and_delivery_leases.sql",
+      "sha256": "2b498db17c19c0844155051ebd979feef952f08a2a17ce970838bb0fa95dd373"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V29__protect_account_email_outbox.java",
+      "sha256": "90aa6b1d42f86f5f56c4dcff4e524fc29a5029e6153bc418a1372b6963284acd"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/repository/MealRepository.java",
+      "sha256": "253bc743c01e72e0fa58f44bb1c51832f80f84a866cb1a99475432cea42c7aaf"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/repository/MealPostRepository.java",
+      "sha256": "9a3fa48d3ae402944ee1dba834a318455f9910404e0c672a022e5bd17d3364e7"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MealPostService.java",
+      "sha256": "0fb3940a5ce4bcf2563379a38461bcbddc1610bc3860eb2008e4897866366c47"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/AdminMemberJournalService.java",
+      "sha256": "452327040271724ea36e2cb14087622389cb73bfd157a68bd3d6654c955318c7"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/PushDeliveryWorker.java",
+      "sha256": "14eebe80fb4f8ad9987e782c38ba6a4e145283b23e3b659d1fcb73629781d587"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/AccountEmailOutbox.java",
+      "sha256": "884512b2b8c614a503e91dc16f448392e1700c6394a312fbf6ab76bfaa01016f"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/EmailVerificationService.java",
+      "sha256": "15d094abbbb460435c1f036d4735329315cf8342652474073e373254fecb21cc"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/PasswordResetService.java",
+      "sha256": "71803b61e4e38976c3266b59a7b167b6d8133550fe974067e423d57dd9f037ed"
+    },
+    {
+      "path": "frontend/src/hooks/useJournalHistory.js",
+      "sha256": "0b09789e8c49a33563d24cb9d6140d6f1551c9095b101f7f30dba6a7aafd1423"
+    },
+    {
+      "path": "frontend/src/components/common/JournalHistoryMore.jsx",
+      "sha256": "a3bf9da8198dba9dd55d3b46aae02ef39741f379e939225a76a19ee3c0e72183"
+    },
+    {
+      "path": "frontend/src/hooks/usePageRefresh.js",
+      "sha256": "2624b0bfefe0581fa6e9833e617929640db5d735d5c7da1cb8ae42fd5682bf13"
+    }
+  ],
+  "temporaryArtifactsRemoved": true,
+  "status": "complete"
+}

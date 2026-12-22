@@ -18,10 +18,10 @@ test('settled account data survives a cold start without sharing it with another
     dashboard: { completion: 50, waterGlasses: 2, optimistic: {} },
     meals: { items: [{ id: 1, name: 'Lunch' }], uploads: [], postHistory: [] },
     activity: { sessions: [], history: [] }, plan: { tasks: [] },
-    notifications: { items: [] },
+    notifications: { items: Array.from({ length: 250 }, (_, id) => ({ id })) },
     admin: { members: [], approvals: [], writes: {} },
     profile: { name: 'Member Seven', writes: {} },
-    memberAccess: { sharedMembers: [] }, adminMemberJournal: { byMemberId: {} },
+    memberAccess: { sharedMembers: [{ id: 99, private: true }] }, adminMemberJournal: { byMemberId: { 99: { private: true } } },
   };
   const first = modules();
   first.beginPersistedStateWrites();
@@ -32,6 +32,11 @@ test('settled account data survives a cold start without sharing it with another
   assert.ok([...disk.keys()].every((key) => !key.includes('private-jwt')));
   const reopened = modules();
   assert.equal((await reopened.readPersistedState('private-jwt', 7)).meals.items[0].name, 'Lunch');
+  const restored = await reopened.readPersistedState('private-jwt', 7);
+  assert.equal(restored.notifications.items.length, 100);
+  assert.equal(restored.memberAccess, undefined);
+  assert.equal(restored.adminMemberJournal, undefined);
+  assert.equal(restored.admin, undefined);
   assert.equal(await reopened.readPersistedState('private-jwt', 8), null);
   assert.equal(await reopened.readPersistedState('other-jwt', 7), null);
 });

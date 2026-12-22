@@ -8,23 +8,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { colors, fonts, type } from '../../theme';
 
-import { API_URL } from '../../services/api/client';
+import { protectedImageSource } from '../../utils/memberJournal';
 import { fixedHerbalifeNutrition, isUnlistedHerbalife } from '../../utils/mealAnalysis';
 const EMPTY_POST = {};
-
-const imageUriFor = (post) => post?.imageUrl || post?.imageUri || (post?.postId ? `/api/meal-posts/${post.postId}/image` : null);
-
-const resolveSource = (post, token) => {
-  const rawUri = imageUriFor(post);
-  if (!rawUri) return null;
-  if (typeof rawUri !== 'string') return rawUri;
-  let uri = rawUri;
-  if (!/^(https?:|file:|data:|blob:)/i.test(rawUri)) {
-    const origin = API_URL.replace(/\/api\/?$/, '');
-    uri = rawUri.startsWith('/api/') ? `${origin}${rawUri}` : `${API_URL.replace(/\/$/, '')}/${rawUri.replace(/^\//, '')}`;
-  }
-  return { uri, ...(token && /^https?:/i.test(uri) ? { headers: { Authorization: `Bearer ${token}` } } : {}) };
-};
+const resolveSource = protectedImageSource;
 
 const formatClock = (value) => {
   if (!value) return 'today';
@@ -45,7 +32,7 @@ export default function SharedPhotoScreen({ navigation, route }) {
   const memberName = route.params?.memberName || 'Member';
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const source = useMemo(() => resolveSource(post, token), [post, token]);
+  const source = useMemo(() => resolveSource(post, token, true), [post, token]);
   const nutrition = post.nutrition || {};
   const fixedNutrition = fixedHerbalifeNutrition(post);
   const caloriesOnly = fixedNutrition !== null && !fixedNutrition.macrosSpecified && !fixedNutrition.fibreSpecified;

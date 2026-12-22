@@ -1,0 +1,346 @@
+{
+  "phase": 2,
+  "decidedOn": "2026-12-18",
+  "status": "accepted_for_implementation",
+  "implementationStatus": "Design only. The application still uses its existing database media store and twenty-one-day retention until later phases implement these decisions.",
+  "inputs": [
+    "phase-1-audit.json",
+    "phase-1-baseline.json",
+    "phase-2-source-preflight.json",
+    "phase-2-railway-inspection.json"
+  ],
+  "decisions": [
+    {
+      "id": "ADR-001",
+      "title": "Retain the modular monolith and existing client architecture",
+      "decision": "Keep Spring MVC, JPA/JDBC, Redux Toolkit, the custom response cache, Android and the existing PWA. Extract cohesive media and infrastructure modules within the backend; improve existing frontend modules incrementally.",
+      "reason": "Forty-five active members and an already substantial regression suite do not justify microservices, a WebFlux rewrite, Redis or competing server-state caches.",
+      "rejected": [
+        "Microservices",
+        "Reactive rewrite",
+        "Immediate RTK Query or TanStack Query migration",
+        "Complete TypeScript rewrite"
+      ],
+      "auditIds": [
+        "AUD-20",
+        "AUD-24"
+      ]
+    },
+    {
+      "id": "ADR-002",
+      "title": "Migrate to PostgreSQL 17 before considering a major database upgrade",
+      "decision": "Use the current supported PostgreSQL 17 patch on Railway, in the backend's project/environment and preferably its region. Supabase was verified as 17.6. Keep application timezone Asia/Kolkata and database timestamp semantics in UTC. Preserve the five-connection Hikari default initially; use direct private PostgreSQL rather than add PgBouncer.",
+      "reason": "This avoids combining provider migration with a major-version change and another pooling layer. Private PGHOST references isolate database traffic from public access.",
+      "productionRole": "Use a dedicated non-superuser application schema-owner login. Restore application tables and Flyway history under that owner. Owner bypass of non-forced RLS preserves the current API-controlled access model without granting the runtime role superuser or cluster-wide BYPASSRLS. Keep provider administrator credentials for controlled provisioning and recovery.",
+      "gate": "Verify every application's table owner, RLS/force-RLS state, policies, default privileges and Flyway permissions in a real target restore. Do not disable RLS globally to make the application work.",
+      "auditIds": [
+        "AUD-17",
+        "AUD-18",
+        "AUD-22"
+      ],
+      "observedRailway": "Project Mr_Care / production has mr-care-api in sfo with one replica. No target database/bucket is provisioned; colocate PostgreSQL in sfo first."
+    },
+    {
+      "id": "ADR-003",
+      "title": "Add a small media store abstraction backed by Railway S3",
+      "decision": "Introduce MediaObjectStore with put-from-file, open/read-to-file, head, delete and presign-read capabilities. Implement S3 and local filesystem adapters; retain a legacy database reader for existing media. Test isolated orchestration with a controllable fake store.",
+      "sdk": "AWS SDK for Java v2, BOM-aligned s3 and url-connection-client modules. Version 2.57.3 was verified as an official release; recheck its patch/advisory status immediately before dependency adoption in Phase 3. Use synchronous singleton S3Client and S3Presigner and close them at shutdown.",
+      "transport": "Use UrlConnectionHttpClient for the required PUT/GET/HEAD/DELETE operations. Exclude unused SDK Apache/Apache5 and Netty transports according to the selected SDK dependency tree. No CRT, transfer manager, asynchronous S3 client or multipart uploads are needed for ten-MiB images.",
+      "compatibility": "Configure endpoint, signing region and bucket from Railway references. Default to virtual-hosted addressing for new buckets; support an explicit path-style setting for older buckets whose Credentials tab requires it. Verify checksum behavior against Railway before enabling provider-specific checksum headers.",
+      "limits": "Use bounded processing and explicit connect, socket, attempt and overall API timeouts. A storage outage must fail the upload; never silently write new production image bytes back into PostgreSQL. Filesystem locators must resolve under the configured media root. Client input cannot choose an endpoint, bucket or arbitrary object key.",
+      "auditIds": [
+        "AUD-01",
+        "AUD-05",
+        "AUD-06"
+      ]
+    },
+    {
+      "id": "ADR-004",
+      "title": "Keep backend uploads and add durable upload finalization",
+      "decision": "Preserve the current multipart meal, profile and registration upload contracts. Normalize and validate photos through the backend, with durable PENDING media rows created before external storage writes. Upload outside any database transaction; attach the completed media in a short final transaction.",
+      "reason": "The existing clients already support this path, and the backend must inspect untrusted images and generate thumbnails. Direct uploads would require pending upload endpoints, client changes and a backend validation download. At this workload their incremental bandwidth saving is small relative to this complexity.",
+      "directUploadDisposition": "Deferred, not part of the initial production rollout. Reconsider only if measured upload traffic justifies it; use quarantine keys, bounded signed policy, server inspection and finalization if introduced later.",
+      "concurrency": "Start with one image normalization/upload pipeline per backend. Fail fast with a retryable response when busy; do not queue unbounded image buffers. Retain existing Gemini limits independently.",
+      "auditIds": [
+        "AUD-05",
+        "AUD-06",
+        "AUD-07",
+        "AUD-13"
+      ]
+    },
+    {
+      "id": "ADR-005",
+      "title": "Preserve authorized image proxy routes and add short-lived direct download tickets",
+      "decision": "Existing authenticated image URLs continue returning bytes, using S3 after migration and the database only for eligible legacy records. Updated clients can call an additive access endpoint associated with the same business record and authorization policy, then download from S3 without the bearer Authorization header.",
+      "authorization": "Run current token-version, status and owner/admin/coach checks before each ticket. Preserve the separate leaderboard profile-photo visibility rule. Do not authorize solely because a caller knows an asset UUID or object key.",
+      "ticket": "Default validity sixty seconds, limited further by the meal media expiry. Return a stable media identifier/version, variant, content type, size, media expiry and ticket expiry. Use no-store. Never persist signed URLs in PostgreSQL, Redux snapshots or response caches; never log them.",
+      "expiryPrecision": "Refuse a new ticket at or after expiry. Compute signature expiry using whole-second rounding that never extends beyond the media deadline. An already-started transfer or previously downloaded copy cannot be forcibly recalled at the deadline.",
+      "revocation": "API authorization is immediate. A previously issued S3 URL remains usable until its bounded expiry; a disconnected old client may retain an earlier local copy. Do not claim instantaneous remote erasure of downloaded media.",
+      "rollout": "Direct download tickets stay disabled until native and iPhone PWA CORS/download tests pass. Legacy routes remain available for installed clients; do not change them to cross-origin redirects by default.",
+      "auditIds": [
+        "AUD-01",
+        "AUD-04",
+        "AUD-09"
+      ]
+    },
+    {
+      "id": "ADR-006",
+      "title": "Expire photographs after seven elapsed days while preserving meal history",
+      "decision": "Compute meal media expiry from the original posted_at plus configured retention, default exactly seven 24-hour days. At now >= expiry deny image retrieval, omit live image URLs and render an expired-photo state. Preserve meal_posts, its macros, planned meal completion and historical aggregates.",
+      "configuration": "MEAL_IMAGE_RETENTION_DAYS defaults to 7 and must be positive. Production rollout uses 7. Existing expiry backfills always use the original posted_at. Shortening a policy must also shorten existing deadlines; increasing it must not resurrect expired media. Policy changes need an explicit data reconciliation step.",
+      "physicalCleanup": "Run bounded cleanup every minute with a durable deletion queue and retries. Exact logical denial does not depend on the scheduler. Physical removal is eventual under storage failures; monitor backlog age rather than promise an impossible exact deletion time during an outage.",
+      "profileExemption": "PROFILE media has no meal expiry. Replace/delete it only through profile replacement or an authorized account workflow. Retention never deletes a profile reference or shared legacy bytes still needed by a live profile.",
+      "lifecycleRules": "Do not apply a whole-bucket seven-day lifecycle. Railway ages objects from last modification and deletes at midnight UTC, which neither matches original posted_at nor maintains relational references. Optional temporary-prefix lifecycle can be a secondary orphan safeguard after database cleanup is reliable.",
+      "manualDeletion": "Keep existing intentional meal-post deletion and account deletion business rules. The historical preservation rule applies to automatic photograph expiry, not to overriding an explicitly requested record/account deletion.",
+      "auditIds": [
+        "AUD-02",
+        "AUD-03",
+        "AUD-04",
+        "AUD-21",
+        "AUD-23"
+      ]
+    },
+    {
+      "id": "ADR-007",
+      "title": "Use additive media metadata and durable deletion tasks",
+      "decision": "Add media_assets and media_deletion_tasks, nullable references from meal_posts and user_profiles, and nullable expired meal-media legacy fields. Leave V1-V24 unchanged and keep original identifiers. Retain legacy media_objects.content until separately approved purge.",
+      "reason": "A durable pending asset records every intended immutable object key before S3 writes. A transactional deletion task survives crashes, failed provider deletion and account cascades. Two small tables are sufficient; no general-purpose message broker is needed.",
+      "accountDeletion": "Queue all associated object locators in the same transaction before deleting the account. Tasks must survive foreign-key cascades; asset owner references may become null, which always denies access.",
+      "auditIds": [
+        "AUD-02",
+        "AUD-05",
+        "AUD-17"
+      ]
+    },
+    {
+      "id": "ADR-008",
+      "title": "Restore the application database first and migrate images on Railway",
+      "decision": "Rehearse from an application-schema pg_dump archive in a separate Railway environment. Include image bytes and Flyway history in the initial restore. Migrate those bytes to the environment's bucket using bounded, restartable processing; preserve source Supabase unchanged.",
+      "reason": "A verified complete restore is a safer initial recovery point than removing blobs during the provider transfer. Moving images from the target copy also avoids repeated database-image reads from Supabase during storage iteration.",
+      "cutover": "During an approved maintenance window stop all source writers, including schedulers. Produce a final backup, restore into a fresh destination, apply new additive migrations, migrate/verify live media and validate totals before changing live database credentials.",
+      "rollback": "Before new writes, use the retained source and compatible application artifact. After new writes, stop traffic and reconcile/export target changes before any database reversal. Switching to a stale Supabase snapshot would lose data and is prohibited. Keep an S3-aware rollback artifact because older backend code cannot read new bucket-only media.",
+      "auditIds": [
+        "AUD-01",
+        "AUD-05",
+        "AUD-17",
+        "AUD-22"
+      ]
+    },
+    {
+      "id": "ADR-009",
+      "title": "Improve the existing account-scoped cache rather than replace it",
+      "decision": "Add explicit response dependencies and cache invalidation tags to the existing request/cache modules. Separate profile, plan, today, history, notifications, directory and access data. Preserve in-flight generation guards, request deduplication and encrypted persistence.",
+      "rules": "Hydration invalidates today/hydration/adherence-related data, not profile photos or unchanged plan templates. Auth, role/grant changes, logout and account switching retain broad account security invalidation. Ticket endpoints are network-only.",
+      "imageCache": "Key private files by account, stable asset identity/version and variant. Persist media expiry separately from signed URL expiry, apply age/byte budgets, check on read/foreground and update mounted images at the deadline. Shared images require online permission reconciliation; offline copies have explicit revocation limits.",
+      "validators": "Add ETag/conditional requests only to demonstrated useful static endpoints; authorization happens before returning 304. Keep frequently changing views refreshed through scoped events and foreground reconciliation.",
+      "auditIds": [
+        "AUD-04",
+        "AUD-08",
+        "AUD-09"
+      ]
+    },
+    {
+      "id": "ADR-010",
+      "title": "Keep one backend replica and add scoped live events",
+      "decision": "Keep the current authenticated SSE channel and a single always-running backend. Add account/domain information to change signals and reconcile only affected data. Preserve a generic changed signal for older installed clients.",
+      "reason": "The current SSE registry, Caffeine caches and Gemini rate limits are process-local. New distributed infrastructure is unnecessary for this workload. Sleeping would interfere with schedules and live delivery.",
+      "auditIds": [
+        "AUD-09",
+        "AUD-18",
+        "AUD-24"
+      ]
+    },
+    {
+      "id": "ADR-011",
+      "title": "Use measured query improvements and additive pagination",
+      "decision": "Preserve effective batched admin reads and scalar reports. Measure PostgreSQL plans before changing indexes or streak calculations. Introduce keyset continuation for growing chronological history, with posted_at/id or scheduled_at/id descending order, a default of twenty and a maximum of one hundred entries.",
+      "compatibility": "Keep legacy array endpoints bounded and compatible. Add paged member/admin/shared meal history for preserved historical records, rather than expanding an old array to all-time data. Keep small today schedules unpaged; use directory offset pagination only if justified by measured size.",
+      "auditIds": [
+        "AUD-10",
+        "AUD-11",
+        "AUD-12"
+      ]
+    },
+    {
+      "id": "ADR-012",
+      "title": "Separate external waits from transactions and upgrade supported dependencies",
+      "decision": "Introduce short claim/finalize transactions for push delivery and durable account email work, while preserving deduplication, OTP rules and revocation checks. Add bounded auth abuse protection. Preserve immediate authentication database checks rather than cache them away.",
+      "dependencyPolicy": "Adopt compatible patch fixes first and inspect runtime versus build-tool reachability. Do not use npm audit fix --force. In Phase 7 evaluate a supported Spring Boot 4.2.x patch release against its migration guide and existing API tests; 4.2.1 is the current official project release checked on 2026-12-18. Use the latest 3.5.x as a migration stepping stone, not an assumed long-term security solution.",
+      "upgradeGates": "Keep Java 21. Verify starter/module changes, Spring Security, Flyway, Springdoc, Jackson 3 integration, JWT, decimal nutrition JSON and date formatting. Pin resolved versions at implementation time and rerun PostgreSQL, native and PWA compatibility checks. Do not combine framework deployment with database cutover without a staged rehearsal.",
+      "auditIds": [
+        "AUD-13",
+        "AUD-14",
+        "AUD-15",
+        "AUD-16"
+      ]
+    },
+    {
+      "id": "ADR-013",
+      "title": "Use lightweight protected operational metrics",
+      "decision": "Extend the existing admin metrics and add Spring Boot Actuator/Micrometer where it replaces custom instrumentation for request counts, latency distributions, JVM and Hikari metrics. Expose only health/readiness and explicitly protected operational endpoints; do not expose env, configprops, heapdump or member payloads.",
+      "safety": "Use route templates and bounded operation/status tags, not member IDs, object keys, signed URLs or raw exception bodies. Use generated correlation IDs and bounded safe provider error codes. Keep monitoring local to the existing service initially.",
+      "auditIds": [
+        "AUD-18",
+        "AUD-19"
+      ],
+      "observedRuntimeMismatch": "The actual dashboard command is java -XX:MaxRAMPercentage=50.0 -jar target/*.jar. It differs from both repository commands. Phase 3 must reconcile the effective command and actual resource limit without silently applying the local benchmark flags to production."
+    },
+    {
+      "id": "ADR-014",
+      "title": "Normalize images on the server and use lightweight thumbnail variants",
+      "decision": "Validate MIME, magic bytes and decoded image structure; inspect dimensions before raster allocation. Use bounded subsampling and a single processing slot. Store a JPEG full variant capped at 1600 pixels on its longest edge and a 384-pixel thumbnail. Use 0.85 initial encoding quality, subject to visual/AI validation; profile photos may use a smaller full cap.",
+      "decoder": "Use JDK JPEG/PNG support and TwelveMonkeys imageio-webp because current upload contracts accept WebP. Its official project documents WebP reading and dimension inspection/subsampling; version 3.15.0 is listed. Confirm the selected patch/advisory status and bounded decoding behavior in Phase 3 before adoption.",
+      "inputPolicy": "Keep the ten-MiB byte cap. Initial source-pixel limit is sixteen million and source longest edge is at most 8192 pixels, inspected before decode; accept normal twelve-megapixel iPhone photos. Higher-resolution inputs require verified bounded subsampling before increasing that cap; otherwise return an actionable image-size error. Do not allocate a camera-sized raster merely to discover it is too large.",
+      "privacyAndCompatibility": "Re-encoding drops unnecessary EXIF/location metadata. Preserve the Safari HDR passthrough workaround on the client; do not force browser canvas conversion. Never delete a verified original until its migrated equivalent and any required variants have been validated.",
+      "migrationPolicy": "Preserve existing original bytes/checksum during transfer; store normalized thumbnail as a derivative. Do not recompress all historical images as part of the data-copy verification. New uploads use the selected normalized format.",
+      "auditIds": [
+        "AUD-06",
+        "AUD-07"
+      ]
+    }
+  ],
+  "mediaSchemaContract": {
+    "media_assets": {
+      "identity": "UUID generated in Java, immutable for the lifetime of this association",
+      "fields": [
+        "id",
+        "owner_user_id nullable FK ON DELETE SET NULL",
+        "purpose MEAL or PROFILE",
+        "storage_backend LEGACY_DB or S3 or FILESYSTEM",
+        "state PENDING or READY or EXPIRED or DELETING or DELETED or FAILED",
+        "original_created_at",
+        "expires_at nullable",
+        "object_key nullable",
+        "thumbnail_object_key nullable",
+        "legacy_media_key nullable",
+        "content_type",
+        "size_bytes",
+        "sha256",
+        "thumbnail_size_bytes nullable",
+        "thumbnail_sha256 nullable",
+        "version for optimistic concurrency",
+        "created_at",
+        "updated_at"
+      ],
+      "constraints": [
+        "PROFILE expires_at is null",
+        "READY non-legacy assets have an immutable full object key and verified size/hash",
+        "S3 key namespace is server-generated and contains no member name or email",
+        "Legacy migration identities are deterministic per meal/profile association; do not infer purpose from key prefix alone"
+      ],
+      "indexes": [
+        "Primary key id",
+        "Bounded pending/expiry cleanup index on state, expires_at/id as appropriate",
+        "Owner reference index if account cleanup plan requires it"
+      ],
+      "indexNote": "Finalize SQL types and indexes in the next unapplied migrations, using query plans rather than adding every possible index."
+    },
+    "media_deletion_tasks": {
+      "fields": [
+        "id",
+        "media_asset_id nullable",
+        "storage_backend",
+        "object_key or legacy_media_key",
+        "reason",
+        "status PENDING or CLAIMED or DONE",
+        "attempts",
+        "next_attempt_at",
+        "lease_until",
+        "claim_token",
+        "last_error_code",
+        "created_at",
+        "completed_at nullable"
+      ],
+      "constraints": [
+        "Unique backend/key deletion identity",
+        "Task rows survive account and association deletion",
+        "No raw credentials, signed URLs, member payloads or provider response bodies"
+      ],
+      "claiming": "Short transaction with FOR UPDATE SKIP LOCKED and a claim token/lease; external deletion after commit; completion/retry only for the matching claim token. An abandoned claim becomes eligible after its lease."
+    },
+    "existingTables": [
+      "meal_posts gets nullable media_asset_id; legacy media_key/content-type/size constraints are made compatible with an expired photograph. posted_at and all nutritional fields remain intact.",
+      "user_profiles gets nullable photo_media_asset_id; preserve current versioned profile-photo URL behavior.",
+      "media_objects remains readable for eligible unmigrated media. No new production S3-mode upload writes BYTEA. Bulk legacy purge is a separate explicitly approved operation."
+    ],
+    "postgresSecurity": "Enable non-forced RLS on the new media metadata/task tables and restrict direct public/anonymous access through a PostgreSQL-specific additive migration. Guard Supabase-specific role revocations when those roles do not exist on Railway. Preserve the verified schema-owner application access model; H2 alone cannot test this behavior.",
+    "sharedLegacyKey": "If a legacy key is referenced by both a meal and a profile, create purpose-specific asset associations/objects. Never purge legacy bytes while an active profile or other eligible reference still needs them."
+  },
+  "uploadProtocol": [
+    "Validate the authenticated actor and request metadata, then inspect/normalize a bounded temporary upload outside a database transaction.",
+    "In a short transaction reserve a PENDING asset with all intended immutable object keys. Use the existing unique member/client_request_id and member lock for meal idempotency; a conflicting payload must not overwrite a previous successful request.",
+    "Upload full and thumbnail files outside any transaction. If an operation times out, retain PENDING state and its keys so retry/cleanup can reconcile an uncertain provider result.",
+    "In a short final transaction recheck account/token/grant eligibility, lock the affected member/profile, attach the verified asset, mark READY, update planned completion and queue notifications. Atomically enqueue deletion of replaced media.",
+    "If finalization fails, the durable PENDING asset is the recovery record. A stale-pending worker queues its keys after the pending timeout; no object key is lost solely because a catch block failed.",
+    "Use separate transactional collaborators or TransactionTemplate. Do not rely on self-invocation of @Transactional methods to end a transaction before S3, SMTP, Expo or Gemini waits."
+  ],
+  "registrationPhotoProtocol": "Public registration has no existing authenticated owner. Validate registration and photo first, reserve an internal unguessable PENDING PROFILE asset with a nullable owner, and upload outside a transaction. In the final short transaction create the PENDING user, attach its profile and asset owner, then queue verification email for delivery after commit. A duplicate-email or failed finalization leaves a pending asset eligible for cleanup, not an active ownerless photo or an unrecoverable partially registered account. Existing registration without a photo remains supported. Integrate the durable email mechanism in its assigned implementation work package before production rollout.",
+  "cleanupProtocol": [
+    "Reads first apply current authorization and the exact media deadline. Never use the database fallback for EXPIRED/DELETING/DELETED media.",
+    "Claim bounded expired MEAL assets; atomically mark unavailable, clear obsolete photograph references while preserving the meal and insert full/thumbnail deletion tasks.",
+    "Claim durable tasks, release the transaction, and delete objects. Treat a confirmed absent object as successful idempotent deletion. Recheck that the immutable locator is detached or expired before acting.",
+    "On failure retain the task with bounded exponential backoff and a safe error code. Expired leases are retryable; stale workers cannot finalize another claim.",
+    "The legacy-byte purge flag is off by default. Already-expired legacy images are marked unavailable and skipped during upload, but bulk byte removal from production awaits explicit approval and reference checks.",
+    "PENDING uploads older than sixty minutes are eligible for orphan cleanup only if they were not attached in a successful finalization. Do not use indiscriminate bucket listing/deletion as the normal cleanup strategy."
+  ],
+  "apiContract": {
+    "legacy": "Keep current multipart endpoints and array response shapes. Existing imageUrl remains an authenticated stable proxy URL while media is live and becomes null after expiry. GET image returns 404 for unavailable/unauthorized/expired media to avoid disclosing ownership.",
+    "additiveMetadata": "Responses may add mediaId, mediaVersion, imageExpiresAt, imageStatus and thumbnailUrl. No permanent signed URL. Historical nutrition is returned independently of image availability.",
+    "accessEndpoints": "Add GET <existing-protected-image-route>/access with full/thumbnail variant selection and the same route-specific authorization. Serve a no-store JSON ticket; retain byte routes unchanged for old clients.",
+    "pagedHistory": "Add purpose-specific member/admin/shared history endpoints with opaque validated cursor, timestamp/id stable order, limit plus one fetching, items/nextCursor/hasMore and no required total-count query. Preserve complete nutrition even when thumbnail/image URLs are null.",
+    "clientMigration": "New clients prefer thumbnails in lists and transient access tickets when enabled. Purge the old protected-images-v2 cache on upgrade, retain account isolation and schedule expiry reconciliation. Old binaries cannot be guaranteed to erase already-downloaded photos: update compatible Expo JS/PWA assets and verify installed runtime before activating the policy; document when a new APK is required."
+  },
+  "implementationBoundary": "Phase 2 does not add application dependencies, apply SQL migrations, change local credentials, copy member data, upload objects, provision Railway resources or switch production. See the implementation plan and setup guide for the subsequent checkpoints.",
+  "sources": [
+    {
+      "url": "https://docs.railway.com/storage-buckets",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Private S3 storage, addressing and lifecycle limitations"
+    },
+    {
+      "url": "https://docs.railway.com/storage-buckets/uploading-serving",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Direct versus proxy transfers and explicit browser CORS"
+    },
+    {
+      "url": "https://docs.railway.com/networking/private-networking",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Private project/environment service connectivity"
+    },
+    {
+      "url": "https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/http-configuration-url.html",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Lightweight synchronous transport and unused transport exclusions"
+    },
+    {
+      "url": "https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/best-practices.html",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Singleton clients, timeouts and resource closure"
+    },
+    {
+      "url": "https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/s3-checksums.html",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Version-dependent checksum behavior; provider verification required"
+    },
+    {
+      "url": "https://github.com/aws/aws-sdk-java-v2/releases/tag/2.57.3",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Verified SDK release candidate, not a dependency added in this phase"
+    },
+    {
+      "url": "https://github.com/haraldk/TwelveMonkeys",
+      "checkedOn": "2026-12-18",
+      "usedFor": "WebP format support, source dimension inspection and controlled ImageIO reads"
+    },
+    {
+      "url": "https://spring.io/projects/spring-boot/",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Current official Spring Boot release for supported-version evaluation"
+    },
+    {
+      "url": "https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide",
+      "checkedOn": "2026-12-18",
+      "usedFor": "Upgrade sequencing and Jackson/module compatibility gates"
+    }
+  ]
+}

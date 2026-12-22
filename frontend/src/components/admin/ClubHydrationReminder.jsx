@@ -8,6 +8,7 @@ import { loadHydrationStatus, nudgeClubHydration } from '../../store/slices/admi
 import { adminColors, adminFonts } from '../../theme/admin';
 import Alert from '../../utils/appAlert';
 import { subscribeLiveUpdates } from '../../services/api/liveUpdates';
+import { tagsOverlap } from '../../services/api/cacheTags';
 
 // Keep the countdown local so charts and member lists do not render each second.
 export default function ClubHydrationReminder() {
@@ -22,7 +23,7 @@ export default function ClubHydrationReminder() {
     const connect = () => {
       unsubscribe?.(); unsubscribe = null;
       if ((!AppState.currentState || AppState.currentState === 'active') && (typeof document === 'undefined' || !document.hidden)) {
-        sync(); unsubscribe = subscribeLiveUpdates(token, sync);
+        sync(); unsubscribe = subscribeLiveUpdates(token, (tags) => { if (tagsOverlap(tags, ['hydration'])) sync(); });
       }
     };
     connect();

@@ -1,0 +1,579 @@
+{
+  "project": "Mr_Care production modernization",
+  "updatedOn": "2026-12-22",
+  "timezone": "Asia/Calcutta",
+  "executionPolicy": {
+    "onePhasePerUserContinuation": true,
+    "nextPhase": 10,
+    "stopAfterCurrentPhase": true,
+    "cleanup": "After each successful phase, remove newly generated phase logs, test files and Markdown working files. Preserve all pre-existing files. Keep concise JSON progress and verified evidence for continuity.",
+    "productionApprovalRequiredFor": [
+      "Production deployment or database cutover",
+      "Destructive production migrations or deletion of legacy image bytes",
+      "Deletion of Supabase data"
+    ],
+    "railwaySpending": "Backend only going forward. No new paid resources. Existing Postgres and Media remain pending user review."
+  },
+  "invariants": [
+    "Preserve production data, IDs, relationships, password hashes, Flyway history and existing business rules.",
+    "Do not edit applied V1-V24 migrations; add new migrations.",
+    "Preserve Android installed-client compatibility and iPhone PWA workflows and design.",
+    "Expire meal photographs after exactly seven elapsed days from original posting, with a configurable default of seven days.",
+    "Preserve historical meal records, nutrition, completion and statistics when photographs expire.",
+    "Profile photographs are exempt from meal photograph retention.",
+    "Keep private media authorized; never ship bucket credentials to clients or persist presigned URLs as permanent identifiers.",
+    "Keep the modular monolith and avoid infrastructure or dependencies without demonstrated benefit.",
+    "Distinguish locally verified repository behavior from unverified production behavior."
+  ],
+  "phases": [
+    {
+      "number": 1,
+      "name": "Repository audit and baseline measurement",
+      "status": "complete",
+      "completedOn": "2026-12-14",
+      "deliverables": [
+        "phase-1-audit.json",
+        "phase-1-baseline.json"
+      ],
+      "scope": "Static repository review, focused workflow tracing, existing test/build execution, isolated H2 load baseline, dependency inventory and initial advisory review. No application behavior or database migration changes.",
+      "verification": {
+        "backendTests": "153 passed; zero failures, errors or skipped tests",
+        "frontendTests": "187 passed; zero failures or skipped tests",
+        "frontendLint": "passed",
+        "backendPackage": "passed",
+        "webExportAndPwaVerification": "passed using a deliberately non-routable example HTTPS API URL",
+        "androidHermesExport": "passed; this is not an APK build or physical-device test",
+        "isolatedLoad": "35 concurrent synthetic members, six rounds, 1680 measured requests, zero failures; p50 13.31 ms; p95 65.80 ms",
+        "frontendDependencyAudit": "18 affected package entries: one critical, four high, thirteen moderate; secure TLS rerun matched initial result",
+        "postgresqlIntegration": "not run: Docker engine unavailable and PostgreSQL CLI tools absent",
+        "productionBenchmarks": "not performed"
+      },
+      "temporaryArtifactsRemoved": true,
+      "limitations": [
+        "Local runtime is Java 25.0.1, while the project targets Java 21; Java 21 runtime validation remains pending.",
+        "H2 does not validate PostgreSQL query plans, RLS, privileges, extensions or driver buffering.",
+        "No production database or Railway dashboard access was used.",
+        "Backend dependency review is an inventory plus selected official advisories, not a complete automated vulnerability scan."
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Architectural decisions and implementation planning",
+      "status": "complete",
+      "completedOn": "2026-12-18",
+      "deliverables": [
+        "phase-2-architecture.json",
+        "phase-2-implementation-plan.json",
+        "railway-setup.json",
+        "phase-2-source-preflight.json",
+        "phase-2-railway-inspection.json"
+      ],
+      "scope": "Accepted architecture and implementation contracts, staged Railway provisioning/credential guide, OAuth setup and SELECT-only source metadata/storage inspection. No runtime dependencies, SQL migrations, production configuration, image objects or member content were changed.",
+      "verification": {
+        "architectureDecisions": 14,
+        "auditFindingsMapped": 24,
+        "sourcePreflight": "Supabase PostgreSQL 17.6, database timezone UTC, V1-V24 successful, 23 public tables including Flyway; explicit read-only transaction verified",
+        "storageAggregate": "2185 legacy objects, 339515620 image bytes, maximum object 2295391 bytes; no image content exported",
+        "mcp": "Global railway HTTP MCP configured, OAuth login succeeded and direct read-only project/service/environment/config tools succeeded.",
+        "runtimeTests": "Not rerun: this phase changed planning JSON only; Phase 1 results remain historical evidence",
+        "productionMigration": "Not performed",
+        "railwayResources": "Existing backend inspected; destination resources not created.",
+        "artifactValidation": "All JSON parsed; 14 unique decisions cover all 24 findings; references/configuration/source facts checked; no token-like values or OAuth callback material in new reports.",
+        "sourceIntegrity": "Application source fingerprint matches Phase 1 across 391 allowlisted source/config files; V1-V24 hashes unchanged and pre-existing user worktree changes preserved.",
+        "railwayInspection": "Mr_Care / production: mr-care-api, sfo, one replica, no Postgres/bucket/volume, no staged changes. Dashboard JVM command differs from repository flags; no cloud mutations."
+      },
+      "temporaryArtifactsRemoved": true,
+      "remainingExternalChecks": [
+        "Destination provisioning completed in Phase3 using official PostgreSQL18 template and Media bucket; see phase-3-implementation.json for the decision update and actual checks.",
+        "Use separate rehearsal credentials/environment and leave live Supabase connection unchanged",
+        "Inspect actual backend memory/CPU caps and resolve the dashboard JVM override during the implementation/release workflow"
+      ],
+      "cleanup": "No phase logs, Markdown files, new test source files, test reports or build exports were generated. Kept five sanitized JSON deliverables and updated this tracker."
+    },
+    {
+      "number": 3,
+      "name": "Railway PostgreSQL compatibility and object storage implementation",
+      "status": "complete",
+      "scope": "Application code, additive migrations, local verification and specifically approved creation of one Railway PostgreSQL service and private Media bucket; no production app deployment or data cutover.",
+      "completedOn": "2026-12-18",
+      "deliverables": [
+        "phase-3-implementation.json",
+        "railway-setup.json",
+        "backend/src/main/java/com/wellnessapp/media",
+        "backend/src/main/resources/db/migration/V25__media_asset_storage.sql",
+        "backend/src/main/java/db/migration/V26__protect_media_assets.java",
+        "backend/scripts/postgres_migration.py"
+      ],
+      "verification": {
+        "backend": {
+          "tests": 163,
+          "passed": 161,
+          "skipped": 2,
+          "failed": 0,
+          "errors": 0,
+          "explanation": "Default suite skips the two opt-in local PostgreSQL and S3 checks. Both passed in dedicated integration runs."
+        },
+        "frontend": {
+          "passed": 187,
+          "failed": 0
+        },
+        "package": "Maven test/package succeeded",
+        "postgres17": "Empty-schema migration and V24-to-V26 upgrade with fixture facts/legacy bytes preserved; non-superuser table owner tested. Final Flyway11.20.3 migration/RLS test also passed on fresh local PostgreSQL17.6.",
+        "postgres18": "Full real HTTP workflow on isolated PostgreSQL 18.1 plus filesystem store passed, including concurrent meal idempotency/profile replacements, revocation, image permissions, account deletion.",
+        "storageUnder192MiBHeap": "11 storage tests passed with -Xmx192m, including 12-megapixel normalization, actual WebP, JPEG orientation, malformed/truncated/bounded uploads, failed second object upload, rollback evidence, shared legacy reference, PG18 RLS and S3 emulator.",
+        "s3": "Local Moto 5.1.18 path-style emulator: SDK PUT/HEAD/GET/DELETE, SHA-256 metadata, content type and presigned GET without bearer header; missing reads and idempotent delete. No claim of real Railway data-plane verification.",
+        "migrationRehearsal": "Protected custom-format PG17 fixture backup restored into fresh local PG18 database; all 25 table counts matched. Latest utility also verified Flyway history and manifest counts. Repeat nonempty restore refused; dry-run creates no archive. Relational fixture also matched IDs, password hash, token version, meal foreign key, exact decimal nutrition, timestamp, completion, sequence state and original byte content.",
+        "migrationHashes": "All original V1-V24 SHA-256 values match Phase 1.",
+        "sourceData": "No production rows/photos exported or migrated in this phase.",
+        "packagedApplication": "Packaged JAR booted with exact repository Railway JVM settings (heap192m, metaspace128m) against local PostgreSQL18.1 and Moto. Health, login, 12-megapixel upload and authenticated S3 proxy download returned200; normalized image1600x1200. This is local fixture evidence, not a Railway performance measurement."
+      },
+      "temporaryArtifactsRemoved": true,
+      "railwayResourcesCreated": {
+        "Postgres": "PostgreSQL18 official template, sfo, one instance, attached volume, SUCCESS",
+        "Media": "private S3 bucket, sjc, user accepted usage charges"
+      },
+      "productionCutover": "Not performed; no backend deploy or credential changes",
+      "nextPhase": "Resumable image transfer, durable deletion/reconciliation workers and exact seven-day image expiry without deleting meal records."
+    },
+    {
+      "number": 4,
+      "name": "Image migration utilities and seven-day retention implementation",
+      "status": "complete",
+      "scope": "Local-only image transfer utilities, exact seven-day image expiry, durable cleanup/reconciliation, and client cache expiry. User deferred actual migration.",
+      "deliverables": [
+        "phase-4-implementation.json",
+        "backend/scripts/media_migration.py",
+        "backend/scripts/media-migration-requirements.txt",
+        "backend/media-migration.env.example",
+        "backend/src/main/resources/db/migration/V27__media_retention_and_legacy_tracking.sql"
+      ],
+      "verification": {
+        "backendSuite": {
+          "total": 167,
+          "passed": 165,
+          "skipped": 2,
+          "failures": 0,
+          "errors": 0,
+          "note": "The two opt-in PostgreSQL/S3 tests passed separately. Test goal succeeded; initial packaging hit an own running-JAR lock, then packaging passed after stopping the smoke app."
+        },
+        "storageIntegration": {
+          "passed": 15,
+          "skipped": 0,
+          "heapLimit": "192MiB",
+          "stores": "local PostgreSQL18.1 plus Moto5.1.18",
+          "includes": [
+            "V24-to-V27 and fresh-schema migration",
+            "Non-superuser owner/RLS access and outsider denial",
+            "Concurrent cleanup workers on PostgreSQL",
+            "Provider retry and expired lease recovery",
+            "Seven-day instant boundary and configurable policy using original postedAt",
+            "Abandoned and paused uploads; no resurrection or leaked late writes",
+            "Shared legacy references and legacy-purge gate",
+            "JPEG/PNG/WebP normalization and existing image guards"
+          ]
+        },
+        "frontend": {
+          "passed": 191,
+          "failed": 0,
+          "lint": "passed on final application sources;191 frontend tests including the later translation regression passed",
+          "includes": [
+            "Mounted expiry and foreground eviction",
+            "Native unknown/expired URL denial and old cache removal",
+            "Web expiry and profile exemption",
+            "Telugu retention text contains native script and preserves meal-history meaning"
+          ]
+        },
+        "builds": {
+          "backendPackage": "passed",
+          "webAndPwa": "passed;52 precached public files; intentionally non-routable example API URL; exports removed after checks",
+          "android": "Metro/Hermes export passed; not an APK, EAS build or physical device test"
+        },
+        "migrationRehearsal": {
+          "source": "isolated V24 fixture",
+          "target": "isolated V27 PostgreSQL18 fixture and local S3 emulator",
+          "eligibleMealPhotos": 1,
+          "profilePhotos": 2,
+          "oldOrBoundaryMealPhotosExcluded": 2,
+          "originalBytesAndNutritionPreserved": true,
+          "sourceUnchanged": true,
+          "repeatTransferDidNotOverwrite": true,
+          "boundedOneObjectRunsAdvancedAndFinished": true,
+          "interruptionAfterActualNewPutRecoveredWithoutOverwrite": true,
+          "applyDryRunAndRepeatPassed": true,
+          "freshRemoteChecksumBeforeApply": true,
+          "sourceApplyRefused": true,
+          "pruneDryRunAndRepeatPassed": true,
+          "profileObjectsPreserved": true
+        },
+        "packagedApplication": {
+          "jvm": "repository settings:192MiB heap and128MiB metaspace",
+          "stores": "local PostgreSQL18 and S3 emulator",
+          "beforeExpiryImageStatus": 200,
+          "atSevenDaysImageStatus": 404,
+          "schedulerResult": "Meal S3 asset/object deleted; all3 meal rows and exact nutrition retained;100-day-old profile still returned200; four original legacy blobs retained behind purge gate"
+        },
+        "migrations": "V1-V26 checksums unchanged",
+        "productionDataMigration": "not performed"
+      },
+      "cloudMigration": "Deferred by user; no real source rows, images or Railway objects touched.",
+      "completedOn": "2026-12-18",
+      "temporaryArtifactsRemoved": true,
+      "nextPhase": "Database/backend performance, measured queries/pagination and shorter provider transaction boundaries. Actual migration/cutover remains deferred until local readiness and user approval."
+    },
+    {
+      "number": 5,
+      "name": "Database and backend performance optimization",
+      "status": "complete",
+      "scope": "Database queries, meal history pagination, and provider transaction boundaries. Verification used local synthetic data and mocked delivery providers.",
+      "deliverables": [
+        "phase-5-implementation.json",
+        "backend/src/main/resources/db/migration/V28__history_indexes_and_delivery_leases.sql",
+        "backend/src/main/java/db/migration/V29__protect_account_email_outbox.java",
+        "backend/src/main/java/com/wellnessapp/repository/MealRepository.java",
+        "backend/src/main/java/com/wellnessapp/repository/MealPostRepository.java",
+        "backend/src/main/java/com/wellnessapp/service/MealPostService.java",
+        "backend/src/main/java/com/wellnessapp/service/AdminMemberJournalService.java",
+        "backend/src/main/java/com/wellnessapp/service/PushDeliveryWorker.java",
+        "backend/src/main/java/com/wellnessapp/service/AccountEmailOutbox.java",
+        "backend/src/main/java/com/wellnessapp/service/EmailVerificationService.java",
+        "backend/src/main/java/com/wellnessapp/service/PasswordResetService.java",
+        "frontend/src/hooks/useJournalHistory.js",
+        "frontend/src/components/common/JournalHistoryMore.jsx",
+        "frontend/src/hooks/usePageRefresh.js"
+      ],
+      "verification": {
+        "backend": {
+          "total": 169,
+          "passed": 167,
+          "skippedInDefaultSuite": 2,
+          "failed": 0,
+          "package": "passed"
+        },
+        "postgresql": {
+          "version": "18.1 localhost",
+          "passed": 3,
+          "checks": [
+            "Full HTTP permissions and workflow",
+            "Stable cursors across identical timestamps and new inserts",
+            "Expired push lease recovery and concurrent worker exclusion",
+            "Push and receipt calls outside transactions",
+            "Email failure followed by same-code retry outside a transaction",
+            "V24-to-V29 upgrade with fixture preservation"
+          ],
+          "outboxRls": {
+            "rlsEnabled": true,
+            "forced": false,
+            "unrelatedRoleSelect": false,
+            "flyway": "29"
+          }
+        },
+        "frontend": {
+          "testsPassed": 192,
+          "lint": "passed",
+          "pwa": "passed with 52 precache entries and an example API URL",
+          "androidHermesExport": "passed on this workstation"
+        },
+        "adminStatements": {
+          "memberCount": [
+            1,
+            30
+          ],
+          "members": [
+            29,
+            29
+          ],
+          "workspace": [
+            43,
+            43
+          ],
+          "attention": [
+            4,
+            4
+          ]
+        },
+        "measurement": {
+          "method": "Nine warm local PostgreSQL executions per query with client fetch time and EXPLAIN ANALYZE BUFFERS. Fixture contains 60 synthetic members, 43,800 posts, 87,600 scheduled meal rows and 40 active members.",
+          "scope": "Synthetic database query measurements only. Admin endpoint latency and production performance remain to be measured.",
+          "results": {
+            "oldStreak": {
+              "rows": 39847,
+              "medianClientMs": 57.559,
+              "executionMsSinglePlan": 40.517,
+              "indexes": []
+            },
+            "newStreak": {
+              "rows": 40,
+              "medianClientMs": 5.079,
+              "executionMsSinglePlan": 2.647,
+              "indexes": [
+                "idx_meals_user_consumed_date"
+              ]
+            },
+            "oldHistory": {
+              "rows": 1460,
+              "medianClientMs": 10.89,
+              "executionMsSinglePlan": 1.412,
+              "indexes": [
+                "idx_meal_posts_user_posted"
+              ]
+            },
+            "firstHistoryPage": {
+              "rows": 21,
+              "medianClientMs": 1.237,
+              "executionMsSinglePlan": 0.19,
+              "indexes": [
+                "idx_meal_posts_posted"
+              ]
+            },
+            "nextHistoryPage": {
+              "rows": 21,
+              "medianClientMs": 0.884,
+              "executionMsSinglePlan": 0.039,
+              "indexes": [
+                "idx_meal_posts_user_history"
+              ]
+            }
+          }
+        },
+        "migrationIntegrity": "V1 through V27 match the prior recorded SHA256 fingerprints."
+      },
+      "temporaryArtifactsRemoved": true,
+      "nextPhase": "Frontend caching, synchronization, and rendering. The Railway cutover stays at the agreed readiness checkpoint."
+    },
+    {
+      "number": 6,
+      "name": "Frontend caching, synchronization and rendering optimization",
+      "status": "complete",
+      "scope": "Scoped cache invalidation, tagged live updates, bounded encrypted persistence and image downloads, exact-session reconciliation and shared-media authorization. Verification used local services and platform fixtures.",
+      "deliverables": [
+        "phase-6-implementation.json",
+        "frontend/src/services/api/cacheTags.js",
+        "frontend/src/services/api/requestTransport.js",
+        "frontend/src/services/api/responseCache.js",
+        "frontend/src/services/api/liveUpdates.js",
+        "frontend/src/hooks/usePageRefresh.js",
+        "frontend/src/services/storage/persistedState.js",
+        "frontend/src/services/storage/protectedImageCache.js",
+        "frontend/src/components/common/ProtectedImage.jsx",
+        "backend/src/main/java/com/wellnessapp/service/LiveUpdateService.java",
+        "backend/src/main/java/com/wellnessapp/config/LiveUpdateConfig.java",
+        "backend/src/main/java/com/wellnessapp/config/SecurityConfig.java"
+      ],
+      "verification": {
+        "frontend": {
+          "testsPassed": 201,
+          "failed": 0,
+          "lint": "passed",
+          "pwa": "52 precache files verified with an example API URL",
+          "android": "Local JavaScript/Hermes export passed with an example API URL"
+        },
+        "backend": {
+          "tests": 170,
+          "passed": 168,
+          "skipped": 2,
+          "failed": 0,
+          "package": "passed",
+          "optionalStorageChecks": "The opt-in PostgreSQL/storage checks remain skipped in the default suite."
+        },
+        "focusedRegressions": [
+          "Water mutation preserves cached profile, timeline and plans and deduplicates an unrelated in-flight plan read on native and web clients.",
+          "Persistent response count and byte budgets survive a fresh cache instance. Oversized entries are skipped. Late invalidated responses cannot repopulate their domain.",
+          "Water SSE refresh dispatches dashboard and leaderboard actions exclusively. Notification badges ignore unrelated tags.",
+          "Legacy and unknown SSE tags trigger full reconciliation. Targeted notifications and coalesced changes have distinct revisions over real HTTP streams.",
+          "Native cache eviction stays within retained byte and entry budgets. At most three downloads run and late downloads leave no files after logout.",
+          "Shared image reuse performs online HEAD authorization and hides or evicts media on denial. Water events leave image bytes untouched.",
+          "Late session validation cannot change or expire a newly selected account. Shared journal 401/403/404 responses clear private details.",
+          "Real HTTP image HEAD returns 200, no body and no-store. PWA HEAD authorization preflight succeeds for configured origins."
+        ],
+        "migrationIntegrity": {
+          "priorFingerprintsMatched": 28,
+          "phase6MigrationChanges": 0,
+          "currentSourcesCaptured": 29
+        }
+      },
+      "directDownloads": {
+        "status": "gated",
+        "selectedDelivery": "Authenticated API image proxy",
+        "gate": "Physical Android and iPhone PWA checks with the intended storage provider are required before enabling direct thumbnail/full tickets.",
+        "remaining": "Railway media credentials and real-provider migration were deferred by the user."
+      },
+      "cacheBudgets": {
+        "responses": {
+          "entries": 100,
+          "conservativeJsonPayloadBytes": 4194304,
+          "perEntryConservativeJsonBytes": 524288,
+          "accountTokenHashEntries": 2,
+          "dayBoundary": "Asia/Kolkata",
+          "overhead": "Encrypted storage and manifest overhead are additional."
+        },
+        "snapshots": {
+          "conservativeJsonPayloadBytes": 2097152,
+          "mealAndActivityRowsPerCollection": 200,
+          "notificationRows": 100,
+          "leaderboardRows": 100,
+          "accountCleanup": "Sign-in and sign-out settle snapshot writes and clear private storage."
+        },
+        "nativeImages": {
+          "retainedBytes": 33554432,
+          "retainedEntries": 96,
+          "maxCacheAgeDays": 7,
+          "activeDownloads": 3,
+          "pendingEntries": 48,
+          "temporaryFiles": "Active partial downloads are additional to retained-byte accounting."
+        },
+        "webImages": {
+          "retainedBytes": 16777216,
+          "retainedEntries": 48,
+          "activeDownloads": 3,
+          "pendingEntries": 48,
+          "timeoutSeconds": 20
+        }
+      },
+      "knownLimits": [
+        "Build exports and platform-mocked tests cover local compatibility. Physical devices and the Railway bucket await the agreed verification checkpoint.",
+        "SSE invalidation uses the existing single-process service with a global coalesced domain broadcast. Reconnect reconciliation covers missed events.",
+        "Disconnected SSE async completion can produce Spring Security AccessDenied log messages. Phase 7 will review async dispatch and sanitized logging.",
+        "Retention and cache budgets require successful operating-system storage operations. Active partial downloads are tracked separately from retained images."
+      ],
+      "cloudMigration": "Deferred until local readiness, final data reconciliation and the agreed credential-switch checkpoint.",
+      "nextPhase": "Codebase refactoring, security and observability. Include the disconnected-SSE async dispatch/logging review.",
+      "temporaryArtifactsRemoved": true
+    },
+    {
+      "number": 7,
+      "name": "Codebase refactoring, security and observability",
+      "status": "complete",
+      "scope": "Local runtime tuning, framework upgrade, bounded auth throttling, protected metrics, private Supabase bucket creation and S3 compatibility.",
+      "deliverables": [
+        "phase-7-implementation.json",
+        "railway-setup.json"
+      ]
+    },
+    {
+      "number": 8,
+      "name": "Comprehensive testing and benchmarking",
+      "status": "complete",
+      "scope": "Meal photo retention for database and bucket, bounded photo cache, concurrent uploads, verification and synthetic compaction rehearsal.",
+      "deliverables": [
+        "phase-8-implementation.json"
+      ]
+    },
+    {
+      "number": 9,
+      "name": "Deployment documentation and migration runbooks",
+      "status": "complete",
+      "scope": "Release and recovery handbook, Supabase inventory and post-upgrade Storage checks. Documentation only. No deployment, secret change, production snapshot, object transfer, cleanup or compaction.",
+      "deliverables": [
+        "../operations/index.html",
+        "../operations/inventory.sql",
+        "../operations/storage.sql",
+        "../../README.md",
+        "../../backend/README.md",
+        "../../frontend/README.md"
+      ],
+      "validation": [
+        "Read-only V24 PostgreSQL 17 inventory. Database 802458771 bytes, 55 accounts, 2092 posts, 25 linked profile photos, 1587 overdue links, no failed migrations. Bucket private and empty.",
+        "V29 Storage SQL checked with read-only synthetic CTEs, including mismatch, extra object and expired lease. No V29 live schema.",
+        "PowerShell example syntax, CLI options against --help, configuration names, matching JVM start commands, local HTML links and anchors, and 29 unchanged migration checksums verified. No live restore or S3 credential test."
+      ]
+    },
+    {
+      "number": 10,
+      "name": "Final project explanation PDF",
+      "status": "pending",
+      "constraints": [
+        "Generate only after implementation is finalized",
+        "Retain an editable source and reproducible PDF generation method",
+        "Honor the latest request to remove phase-generated Markdown files"
+      ]
+    }
+  ],
+  "railwayMigrationCoordination": "Cancelled Railway database and bucket migration. Keep Supabase Free for both. See railway-setup.json.",
+  "decisions": [
+    {
+      "id": "ADR-001",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-002",
+      "status": "superseded_by_phase_7_provider_change",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-003",
+      "status": "superseded_by_phase_7_provider_change",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-004",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-005",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-006",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-007",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-008",
+      "status": "superseded_by_phase_7_provider_change",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-009",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-010",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-011",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-012",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-013",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    },
+    {
+      "id": "ADR-014",
+      "status": "accepted_for_implementation",
+      "source": "phase-2-architecture.json"
+    }
+  ],
+  "decisionNote": "Phase 7 supersedes Railway database and bucket instructions in earlier architecture and implementation plans. Retain the media abstraction.",
+  "resumeInstructions": [
+    "Wait for explicit continuation for Phase 10, the comprehensive explanation PDF. Use docs/operations/index.html and Phase 7-9 evidence. Earlier Railway database and bucket decisions are superseded.",
+    "Use supabase_cutover.py for the V24 coverage check and subsequent same-project V29 linking. Keep the restored-target apply and prune operations off the source.",
+    "Production steps remain separate and require approval. Starting the API against production could apply migrations and delete images. No production credentials, deployment or deletion changes made in Phase 9."
+  ],
+  "releasePreparation": {
+    "date": "2026-12-22",
+    "verified": [
+      "Private bucket upload and readback of 504 recent meal photos and 25 profiles at the time of transfer. Coverage changes with member activity and expiry.",
+      "Online backup restored locally with matching data and successful Flyway V24 to V29 rehearsal.",
+      "Railway API settings configured. Unused Railway Postgres, volume and Media bucket removed. Supabase remains the data provider."
+    ],
+    "pending": "Verify deployed commit and live schema, refresh photo coverage, check client compatibility and authorize cutover separately. Cleanup is paused."
+  }
+}

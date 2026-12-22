@@ -1,0 +1,147 @@
+{
+  "checkedOn": "2026-12-18",
+  "operation": "Read-only catalog/Flyway and aggregate storage inspection; no member fields or image content exported",
+  "status": "complete",
+  "connectionReadOnly": true,
+  "serverVersion": "17.6",
+  "databaseTimezone": "UTC",
+  "extensions": [
+    {
+      "name": "pg_stat_statements",
+      "version": "1.11"
+    },
+    {
+      "name": "pgcrypto",
+      "version": "1.3"
+    },
+    {
+      "name": "plpgsql",
+      "version": "1.0"
+    },
+    {
+      "name": "supabase_vault",
+      "version": "0.3.1"
+    },
+    {
+      "name": "uuid-ossp",
+      "version": "1.1"
+    }
+  ],
+  "sourceConnectionRole": {
+    "superuser": false,
+    "bypassRls": true
+  },
+  "publicTables": {
+    "count": 23,
+    "rlsEnabled": 20,
+    "rlsForced": 0,
+    "ownedBySourceConnectionRole": 23
+  },
+  "flyway": [
+    {
+      "version": "1",
+      "success": true
+    },
+    {
+      "version": "2",
+      "success": true
+    },
+    {
+      "version": "3",
+      "success": true
+    },
+    {
+      "version": "4",
+      "success": true
+    },
+    {
+      "version": "5",
+      "success": true
+    },
+    {
+      "version": "6",
+      "success": true
+    },
+    {
+      "version": "7",
+      "success": true
+    },
+    {
+      "version": "8",
+      "success": true
+    },
+    {
+      "version": "9",
+      "success": true
+    },
+    {
+      "version": "10",
+      "success": true
+    },
+    {
+      "version": "11",
+      "success": true
+    },
+    {
+      "version": "12",
+      "success": true
+    },
+    {
+      "version": "13",
+      "success": true
+    },
+    {
+      "version": "14",
+      "success": true
+    },
+    {
+      "version": "15",
+      "success": true
+    },
+    {
+      "version": "16",
+      "success": true
+    },
+    {
+      "version": "17",
+      "success": true
+    },
+    {
+      "version": "18",
+      "success": true
+    },
+    {
+      "version": "19",
+      "success": true
+    },
+    {
+      "version": "20",
+      "success": true
+    },
+    {
+      "version": "21",
+      "success": true
+    },
+    {
+      "version": "22",
+      "success": true
+    },
+    {
+      "version": "23",
+      "success": true
+    },
+    {
+      "version": "24",
+      "success": true
+    }
+  ],
+  "applicationColumnExtensionDependencies": [],
+  "aggregateStorage": {
+    "databaseBytesIncludingPlatformSchemas": 799607955,
+    "publicTableBytesIncludingIndexesAndToast": 787275776,
+    "legacyMediaObjects": 2185,
+    "legacyImageBytes": 339515620,
+    "largestLegacyImageBytes": 2295391,
+    "note": "Metadata sizes and octet_length aggregates only; no image content downloaded. Not a byte-for-byte restore or egress benchmark."
+  }
+}

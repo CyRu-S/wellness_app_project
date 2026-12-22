@@ -79,6 +79,10 @@ export async function removeEncryptedPrefix(prefix) {
     await operation('readwrite', (store) => { keys.filter((key) => typeof key === 'string' && key.startsWith(prefix)).forEach((key) => store.delete(key)); });
   } catch { /* No persisted data in memory-only mode. */ }
 }
+export async function removeEncryptedKey(key) {
+  fallback.delete(key);
+  try { await operation('readwrite', (store) => store.delete(key)); } catch { /* Memory-only mode. */ }
+}
 export async function clearEncryptedData() {
   generation += 1;
   fallback.clear();

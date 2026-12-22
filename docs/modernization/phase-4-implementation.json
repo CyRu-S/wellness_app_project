@@ -1,0 +1,234 @@
+{
+  "phase": 4,
+  "date": "2026-12-18",
+  "status": "complete",
+  "scope": "Local implementation and verification only. User explicitly chose Finish local implementation first; migrate later. No Railway API writes, bucket objects, jobs, services or live credentials changed; no Supabase data exported or modified.",
+  "implemented": [
+    "Photo expiry uses original postedAt plus configurable seven elapsed days; read denial is independent of scheduler timing.",
+    "Meal cleanup detaches media fields and queues object deletion while retaining meal rows, nutrition, timestamps, request IDs, planned-meal completion and statistics.",
+    "Member and admin history retain older nutrition records; only photo links/availability expire. Profile photos have no meal-photo expiry.",
+    "V27 adds legacy locator tracking and expiry scan indexes. All V1-V26 migration sources remain unchanged.",
+    "Durable object deletion uses short SKIP LOCKED claims, unique lease tokens, bounded batches, retry backoff and provider operations outside database transactions.",
+    "Pending/failed uploads are reconciled after a grace period; shared live references protect bytes; paused uploads cannot resurrect deleted pending media, and late writes reopen cleanup tasks atomically.",
+    "Resumable read-only source-to-S3 utility: metadata-only bounded batches, one bounded legacy BYTEA value at a time, deterministic identities per association, private SQLite manifest and checkpoint cursors.",
+    "Only meals within the current seven-day window and all profile photos are transferred. Original bytes/content type/posting timestamps are preserved; old meal photos are excluded.",
+    "HEAD and streamed GET/SHA256 verification happen before VERIFIED state and again before applying associations to an explicitly checked restored destination.",
+    "Dry-run is the default. Apply refuses its original source, incomplete manifests, wrong bucket or destination, and conflicts with changed associations. No source writes/deletes exist.",
+    "An explicit prune operation removes only expired manifest-owned MEAL objects with no live destination reference. Profile photos and source bytes are excluded.",
+    "Clients use expiry metadata/versioned URLs, reject unknown legacy meal cache deadlines, remove old native cache folders and expired/abandoned files, revoke mounted web blobs, and check expiry on foreground.",
+    "Nutrition history copy/translations now distinguish seven-day photos from retained meal records. Existing design and Safari photo-upload workaround are preserved.",
+    "Windows manifest/backup ACL protection is repeatable without requiring the audit/security privilege."
+  ],
+  "configuration": {
+    "MEAL_IMAGE_RETENTION_DAYS": "7 by default; affects expiry computed from original posting time",
+    "MEDIA_CLEANUP_ENABLED": "true by default; read expiry still enforced when false",
+    "MEDIA_CLEANUP_INTERVAL_MS": "60000",
+    "MEDIA_CLEANUP_BATCH_SIZE": "100; bounded1..100",
+    "MEDIA_PENDING_UPLOAD_TTL_MINUTES": "60; minimum5",
+    "MEDIA_DELETION_LEASE_SECONDS": "120; minimum60",
+    "MEDIA_LEGACY_PURGE_ENABLED": "false by default. Enable only after verified backup/migration and approval; blocks retention/migration legacy-byte deletion, while explicit user record deletion keeps existing behavior.",
+    "MEDIA_LEGACY_READS_ENABLED": "true during migration",
+    "SCHEDULERS_ENABLED": "false for an isolated rehearsal until explicitly exercising cleanup"
+  },
+  "verification": {
+    "backendSuite": {
+      "total": 167,
+      "passed": 165,
+      "skipped": 2,
+      "failures": 0,
+      "errors": 0,
+      "note": "The two opt-in PostgreSQL/S3 tests passed separately. Test goal succeeded; initial packaging hit an own running-JAR lock, then packaging passed after stopping the smoke app."
+    },
+    "storageIntegration": {
+      "passed": 15,
+      "skipped": 0,
+      "heapLimit": "192MiB",
+      "stores": "local PostgreSQL18.1 plus Moto5.1.18",
+      "includes": [
+        "V24-to-V27 and fresh-schema migration",
+        "Non-superuser owner/RLS access and outsider denial",
+        "Concurrent cleanup workers on PostgreSQL",
+        "Provider retry and expired lease recovery",
+        "Seven-day instant boundary and configurable policy using original postedAt",
+        "Abandoned and paused uploads; no resurrection or leaked late writes",
+        "Shared legacy references and legacy-purge gate",
+        "JPEG/PNG/WebP normalization and existing image guards"
+      ]
+    },
+    "frontend": {
+      "passed": 191,
+      "failed": 0,
+      "lint": "passed on final application sources;191 frontend tests including the later translation regression passed",
+      "includes": [
+        "Mounted expiry and foreground eviction",
+        "Native unknown/expired URL denial and old cache removal",
+        "Web expiry and profile exemption",
+        "Telugu retention text contains native script and preserves meal-history meaning"
+      ]
+    },
+    "builds": {
+      "backendPackage": "passed",
+      "webAndPwa": "passed;52 precached public files; intentionally non-routable example API URL; exports removed after checks",
+      "android": "Metro/Hermes export passed; not an APK, EAS build or physical device test"
+    },
+    "migrationRehearsal": {
+      "source": "isolated V24 fixture",
+      "target": "isolated V27 PostgreSQL18 fixture and local S3 emulator",
+      "eligibleMealPhotos": 1,
+      "profilePhotos": 2,
+      "oldOrBoundaryMealPhotosExcluded": 2,
+      "originalBytesAndNutritionPreserved": true,
+      "sourceUnchanged": true,
+      "repeatTransferDidNotOverwrite": true,
+      "boundedOneObjectRunsAdvancedAndFinished": true,
+      "interruptionAfterActualNewPutRecoveredWithoutOverwrite": true,
+      "applyDryRunAndRepeatPassed": true,
+      "freshRemoteChecksumBeforeApply": true,
+      "sourceApplyRefused": true,
+      "pruneDryRunAndRepeatPassed": true,
+      "profileObjectsPreserved": true
+    },
+    "packagedApplication": {
+      "jvm": "repository settings:192MiB heap and128MiB metaspace",
+      "stores": "local PostgreSQL18 and S3 emulator",
+      "beforeExpiryImageStatus": 200,
+      "atSevenDaysImageStatus": 404,
+      "schedulerResult": "Meal S3 asset/object deleted; all3 meal rows and exact nutrition retained;100-day-old profile still returned200; four original legacy blobs retained behind purge gate"
+    },
+    "migrations": "V1-V26 checksums unchanged",
+    "productionDataMigration": "not performed"
+  },
+  "operatorWorkflow": {
+    "dependencies": "Install backend/scripts/media-migration-requirements.txt in an isolated Python environment. Tested boto3=1.45.3 and psycopg=3.3.5.",
+    "credentials": "When a real migration is authorized, copy backend/media-migration.env.example to backend/.media-migration.env and fill secrets privately. Existing application-local.properties stays unchanged. Never paste passwords or access keys into chat/Git.",
+    "dryRun": "python backend/scripts/media_migration.py transfer --source-properties backend/application-local.properties --batch-size 50 --max-objects 10000",
+    "transfer": "Add --execute --s3-env backend/.media-migration.env --manifest C:/protected-migration/media.sqlite. Keep the manifest outside the repository, backed up privately, and reuse the same source identity and manifest on subsequent runs.",
+    "resume": "Repeat the same transfer invocation. Partial bounded runs advance checkpoints; a completed sweep resets for discovering newly posted meals and changed profile photos. Review limitReached and all failures.",
+    "applyDryRun": "python backend/scripts/media_migration.py apply --manifest C:/protected-migration/media.sqlite --target-service railway_restored --expected-target-host EXPECTED_HOST --expected-target-db wellness",
+    "applyExecution": "After backup/restore and explicit migration approval, add --execute --restored-destination --s3-env backend/.media-migration.env. The target must already have V27. No live source is changed. Associations whose owner/key/time changed are skipped for review, never overwritten blindly.",
+    "orphanPrune": "Use action prune with the manifest, S3 settings, explicit restored target and --restored-destination; begin without --execute. This is optional cleanup of expired unattached rehearsal objects only, never a whole-bucket lifecycle.",
+    "finalCutover": "After remaining local phases and readiness checks, notify the user before freeze/backup/restore/latest-image sweep/integrity verification. Only then change live DB/S3 credentials and deploy with approval. Keep Supabase originals for rollback; source retirement is a separate approval."
+  },
+  "limitations": [
+    "No real Supabase rows/images or Railway objects were accessed in this phase, per the user's local-first choice.",
+    "No native device/APK/iPhone Safari interaction or production performance claim; only tests and exports were run.",
+    "Java25.0.1 executed locally with compiler target21; Java21 runtime validation remains a later gate.",
+    "Previously deleted historical data cannot be recreated by preserving the rows that still exist.",
+    "Expiry prevents application reads and rendering; already exported copies/screenshots cannot be revoked. Offline/killed apps purge native cache files when code next runs/foregrounds.",
+    "History is preserved in full in this phase; bounded chronological pagination is planned in Phase5.",
+    "Legacy migration preserves original bytes and does not recompress them into newly normalized derivatives; new uploads retain Phase3 thumbnails."
+  ],
+  "cleanup": {
+    "temporaryArtifactsRemoved": true,
+    "newMarkdownFiles": 0,
+    "newTestSourceFiles": 0,
+    "existingTests": "Extended existing regression files; temporary fixture-setup test method removed.",
+    "removed": "Own PostgreSQL/S3/smoke processes stopped; local databases and downloaded binaries/dependencies, private synthetic manifests, logs, generated test reports/classes/compiler tracking and invalid-example web/Android exports removed. Untouched blank private credential template removed; production example and implementation code retained."
+  },
+  "importantFiles": [
+    "backend/src/main/java/com/wellnessapp/media/MealImagePolicy.java",
+    "backend/src/main/java/com/wellnessapp/service/MealPostRetentionService.java",
+    "backend/src/main/java/com/wellnessapp/service/MediaCleanupService.java",
+    "backend/src/main/java/com/wellnessapp/service/MediaStorageService.java",
+    "backend/src/main/resources/db/migration/V27__media_retention_and_legacy_tracking.sql",
+    "backend/scripts/media_migration.py",
+    "backend/scripts/postgres_migration.py",
+    "backend/scripts/media-migration-requirements.txt",
+    "backend/media-migration.env.example",
+    "frontend/src/utils/mealImageExpiry.js",
+    "frontend/src/components/common/ProtectedImage.jsx",
+    "frontend/src/services/storage/protectedImageCache.js",
+    "frontend/src/services/storage/protectedImageCache.web.js"
+  ],
+  "implementationFingerprints": [
+    {
+      "path": "backend/src/main/java/com/wellnessapp/media/MealImagePolicy.java",
+      "sha256": "55c5dd9936f944bd630d37f25105297a1b679e6949f020b56d86d55de4d63aac"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MealPostRetentionService.java",
+      "sha256": "2cb30867b39e75010a1e2fa5a04b232c4417065b6dde8012d584785af5270ded"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MediaCleanupService.java",
+      "sha256": "e0caa349df75208b741f972cd2b7f0493cd6da998aee4ea92fdbf03e7b0709cc"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/MediaStorageService.java",
+      "sha256": "9079f6b22812af5e7dfa1164703724e6021fc794ea7f984df9604ce748e21c3d"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V27__media_retention_and_legacy_tracking.sql",
+      "sha256": "5115aab88296fb4be9763aff86d75c6a9410e487e46f8fb25607684ec0e3b398"
+    },
+    {
+      "path": "backend/scripts/media_migration.py",
+      "sha256": "b80924782918746dda0395f4eaaa97fe207f08801945c7ba5f1419d59b200a28"
+    },
+    {
+      "path": "backend/scripts/postgres_migration.py",
+      "sha256": "90ab50efa056b526a73dc6479c97c87d19c4a98556ccbcb9ecda16542bc1e73c"
+    },
+    {
+      "path": "backend/scripts/media-migration-requirements.txt",
+      "sha256": "3f7ad76aa1cbababe2f5d67ee5405ade4e9302c2b56bbc4711e4f0c86a3fca4c"
+    },
+    {
+      "path": "backend/media-migration.env.example",
+      "sha256": "e0281886d8024db665cdb160eab8fccb454287f400a77ec8dd6860fdadbc732f"
+    },
+    {
+      "path": "frontend/src/utils/mealImageExpiry.js",
+      "sha256": "50f17de879d5bc3393f577aa9f6c5936ceff76050107a5f388371dedcc46231c"
+    },
+    {
+      "path": "frontend/src/components/common/ProtectedImage.jsx",
+      "sha256": "a3059b48aad2571628fc71ee5bf317faf69016da472d2af62de46b2ca1e8f090"
+    },
+    {
+      "path": "frontend/src/services/storage/protectedImageCache.js",
+      "sha256": "70d2e7a717762df29219f0b24706d9000f4385f5e85aa153cd5bc1ad8a3195a9"
+    },
+    {
+      "path": "frontend/src/services/storage/protectedImageCache.web.js",
+      "sha256": "cc96bb62727387c472ac725a95572b977b387f209cb024d4e8ef2b89feaa79a4"
+    }
+  ],
+  "localEvidence": {
+    "migration-results": {
+      "verifiedObjects": 3,
+      "eligibleMeals": 1,
+      "profilePhotos": 2,
+      "expiredMealsSkipped": 2,
+      "repeatTransferNoOverwrite": true,
+      "applyDryRunAndRepeat": true,
+      "sourceUnchanged": true,
+      "nutritionPreserved": true
+    },
+    "migration-bounded-results": {
+      "boundedResume": true,
+      "interruptedTransferRecovered": true,
+      "freshRemoteChecksumBeforeApply": true,
+      "originalSourceApplyRefused": true
+    },
+    "prune-results": {
+      "actualPutInterruptionResumedWithoutOverwrite": true,
+      "pruneDryRun": true,
+      "pruneExpiredUnattachedOnly": true,
+      "pruneIdempotent": true,
+      "profilesPreserved": true,
+      "manifestAclRepeatable": true
+    },
+    "packaged-retention": {
+      "photoBefore": 200,
+      "photoAtExpiry": 404,
+      "mealAssetAfterWorker": "DELETED",
+      "mealRowsRetained": 3,
+      "profileReadsAfterExpiry": 200,
+      "originalLegacyBytesRetained": true,
+      "jvm": "repository192MiB heap/128MiB metaspace settings",
+      "stores": "local PG18 and Moto",
+      "liveDataTouched": false
+    }
+  }
+}

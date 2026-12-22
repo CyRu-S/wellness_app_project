@@ -11,14 +11,18 @@ export const normalizeMeal = (meal) => {
 };
 export const loadMeals = createAsyncThunk('meals/load', async (_, { getState }) => {
   const token = getState().auth.token;
-  const [items, plan, posts] = await Promise.all([
-    getMeals(token), getPlan(token), request('/meal-posts', { headers: { Authorization: `Bearer ${token}` } }),
-  ]);
+  const options = { headers: { Authorization: `Bearer ${token}` } };
+  const timeline = request('/meal-posts/timeline', options).catch((error) => {
+    if (error.status !== 404) throw error;
+    return request('/meal-posts', options);
+  });
+  const [items, plan, posts] = await Promise.all([getMeals(token), getPlan(token), timeline]);
   return {
     planName: plan?.title || '', consultant: plan ? plan.consultant || 'Coach Arjun' : '',
     items: items.map((meal) => {
       const post = posts.find((p) => p.plannedMealId === meal.id);
       return { ...normalizeMeal(meal), uploadedAt: post ? formatJournalClock(post.postedAt) : null,
+        postedAt: post?.postedAt, imageExpiresAt: post?.imageExpiresAt, imageAvailable: post?.imageAvailable,
         imageUri: post?.imageUrl || null, detectedName: post?.mealName, detectedCalories: post?.calories, detectedProtein: post?.proteinGrams };
     }),
     postHistory: posts.map((p) => ({ ...p, targetMealId: p.plannedMealId, type: p.mealType, name: p.mealName, imageUri: p.imageUrl, loggedAt: formatJournalClock(p.postedAt), protein: p.proteinGrams })),
@@ -65,7 +69,7 @@ const slice = createSlice({
       state.postHistory = state.postHistory.map((item) => item.id === action.meta.requestId ? post : item);
       state.uploads = state.postHistory; state.pendingPost = null;
       const meal = state.items.find((item) => item.id === post.plannedMealId);
-      if (meal) meal.imageUri = post.imageUri;
+      if (meal) Object.assign(meal, { imageUri: post.imageUri, postedAt: post.postedAt, imageExpiresAt: post.imageExpiresAt, imageAvailable: post.imageAvailable });
     })
     .addCase(postMeal.rejected, (state, action) => {
       const previous = state.pendingPost?.previous;

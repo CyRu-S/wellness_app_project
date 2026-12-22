@@ -1,0 +1,336 @@
+{
+  "phase": 6,
+  "status": "complete",
+  "implemented": [
+    "Shared native/web HTTP transport retains API URL selection, read deduplication, timeout and read-only recovery behavior. Mutations invalidate their dependent domains before and after the request.",
+    "Response-cache tags separate today, meals, history, plans, activity, profile, notifications, directory, shared journals, grants, attention, leaderboard, products and hydration cooldowns. Unknown writes retain full invalidation.",
+    "Tagged SSE coalesces domain unions. Each emitted broadcast receives a distinct revision after intervening targeted notifications. Legacy revisions, unknown tags and missed reconnect events reconcile all domains. Failed-client cleanup preserves the remaining broadcast recipients.",
+    "Focused pages, notification badges and hydration cooldowns subscribe to their dependent domains. Water signals refresh dashboard and leaderboard while retaining meal-photo and plan reads.",
+    "Encrypted persistent responses use a bounded manifest, daily pruning, serialized writes and generation guards. Cacheable GET 401/403/404 responses evict the affected cache domains.",
+    "Account reconciliation checks the exact session token for hydration and late validation. Sign-in settles old snapshot writes and clears account caches. Unauthorized SSE closes the active session through the existing cleanup flow. Foreground and coarse reconnect reconciliation validate the session.",
+    "Shared-member reads require online authorization. Shared and administrative member records are excluded from persisted Redux snapshots. Journal authorization failure clears previously loaded shared details. A response revoked between today and journal reads propagates denial.",
+    "Shared meal images check authorized HEAD access before reusing cached bytes, on foreground and on grant or photo-history changes. CORS permits authenticated HEAD from the configured origins. Meal image-source helpers attach bearer credentials to the configured API origin.",
+    "Native image storage prunes expired and aged files and enforces byte/entry budgets. Native and web download admission is capped and native concurrency is bounded. Logout prevents queued or late downloads from restoring cached files. Download admission remains bounded across cache clears and account changes."
+  ],
+  "cacheBudgets": {
+    "responses": {
+      "entries": 100,
+      "conservativeJsonPayloadBytes": 4194304,
+      "perEntryConservativeJsonBytes": 524288,
+      "accountTokenHashEntries": 2,
+      "dayBoundary": "Asia/Kolkata",
+      "overhead": "Encrypted storage and manifest overhead are additional."
+    },
+    "snapshots": {
+      "conservativeJsonPayloadBytes": 2097152,
+      "mealAndActivityRowsPerCollection": 200,
+      "notificationRows": 100,
+      "leaderboardRows": 100,
+      "accountCleanup": "Sign-in and sign-out settle snapshot writes and clear private storage."
+    },
+    "nativeImages": {
+      "retainedBytes": 33554432,
+      "retainedEntries": 96,
+      "maxCacheAgeDays": 7,
+      "activeDownloads": 3,
+      "pendingEntries": 48,
+      "temporaryFiles": "Active partial downloads are additional to retained-byte accounting."
+    },
+    "webImages": {
+      "retainedBytes": 16777216,
+      "retainedEntries": 48,
+      "activeDownloads": 3,
+      "pendingEntries": 48,
+      "timeoutSeconds": 20
+    }
+  },
+  "verification": {
+    "frontend": {
+      "testsPassed": 201,
+      "failed": 0,
+      "lint": "passed",
+      "pwa": "52 precache files verified with an example API URL",
+      "android": "Local JavaScript/Hermes export passed with an example API URL"
+    },
+    "backend": {
+      "tests": 170,
+      "passed": 168,
+      "skipped": 2,
+      "failed": 0,
+      "package": "passed",
+      "optionalStorageChecks": "The opt-in PostgreSQL/storage checks remain skipped in the default suite."
+    },
+    "focusedRegressions": [
+      "Water mutation preserves cached profile, timeline and plans and deduplicates an unrelated in-flight plan read on native and web clients.",
+      "Persistent response count and byte budgets survive a fresh cache instance. Oversized entries are skipped. Late invalidated responses cannot repopulate their domain.",
+      "Water SSE refresh dispatches dashboard and leaderboard actions exclusively. Notification badges ignore unrelated tags.",
+      "Legacy and unknown SSE tags trigger full reconciliation. Targeted notifications and coalesced changes have distinct revisions over real HTTP streams.",
+      "Native cache eviction stays within retained byte and entry budgets. At most three downloads run and late downloads leave no files after logout.",
+      "Shared image reuse performs online HEAD authorization and hides or evicts media on denial. Water events leave image bytes untouched.",
+      "Late session validation cannot change or expire a newly selected account. Shared journal 401/403/404 responses clear private details.",
+      "Real HTTP image HEAD returns 200, no body and no-store. PWA HEAD authorization preflight succeeds for configured origins."
+    ],
+    "migrationIntegrity": {
+      "priorFingerprintsMatched": 28,
+      "phase6MigrationChanges": 0,
+      "currentSourcesCaptured": 29
+    }
+  },
+  "directDownloads": {
+    "status": "gated",
+    "selectedDelivery": "Authenticated API image proxy",
+    "gate": "Physical Android and iPhone PWA checks with the intended storage provider are required before enabling direct thumbnail/full tickets.",
+    "remaining": "Railway media credentials and real-provider migration were deferred by the user."
+  },
+  "knownLimits": [
+    "Build exports and platform-mocked tests cover local compatibility. Physical devices and the Railway bucket await the agreed verification checkpoint.",
+    "SSE invalidation uses the existing single-process service with a global coalesced domain broadcast. Reconnect reconciliation covers missed events.",
+    "Disconnected SSE async completion can produce Spring Security AccessDenied log messages. Phase 7 will review async dispatch and sanitized logging.",
+    "Retention and cache budgets require successful operating-system storage operations. Active partial downloads are tracked separately from retained images."
+  ],
+  "cloudMigration": "Deferred until local readiness, final data reconciliation and the agreed credential-switch checkpoint.",
+  "implementationFingerprints": [
+    {
+      "path": "backend/src/main/java/com/wellnessapp/config/LiveUpdateConfig.java",
+      "sha256": "121babca870e817d637216080154f1f0a6e5d6eb0e9f925ecf770ca4560eed93"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/config/SecurityConfig.java",
+      "sha256": "fa6cdca0f21ec6f298cf37c9089dbd998c381c3ac149b433b9640fa45daaba96"
+    },
+    {
+      "path": "backend/src/main/java/com/wellnessapp/service/LiveUpdateService.java",
+      "sha256": "e9c187baf935fbfd2bbfb72a6e4e0c3a2b849868a854bfb2749a4903d6163f20"
+    },
+    {
+      "path": "frontend/App.js",
+      "sha256": "6d9fdca0eb070ae18aa188521eade65e4ec045c6d236ff8722bcbfaef3b2199b"
+    },
+    {
+      "path": "frontend/src/services/api/cacheTags.js",
+      "sha256": "ed17d3350b9cf7763fd9eba8fc4615ca8bd4cb8e82cca6925bd6da982ff8ee16"
+    },
+    {
+      "path": "frontend/src/services/api/requestTransport.js",
+      "sha256": "a29bbe2d81b3ee5883fd1721bb2af91b7cae8e5b5fe4a8a85b88c10072cd815d"
+    },
+    {
+      "path": "frontend/src/services/api/client.js",
+      "sha256": "2027f0f4f3da3b4dad8710ac2dd29b9eb9fbd9cf3429fcab748dab9bc4b62d61"
+    },
+    {
+      "path": "frontend/src/services/api/client.web.js",
+      "sha256": "3a9f28d22ffc23419f2f97f7219c95e21ede46f033ed5a8ed330ba184f4cecf2"
+    },
+    {
+      "path": "frontend/src/services/api/responseCache.js",
+      "sha256": "478782263650b7c04571c6b83e8501bb9941cef2998cc252530e9959148394ec"
+    },
+    {
+      "path": "frontend/src/services/api/liveUpdates.js",
+      "sha256": "5aad1e4900fe6e6b9b0940996566648bb54faceaa300818bab8335c6e60fce2a"
+    },
+    {
+      "path": "frontend/src/services/api/memberAccessApi.js",
+      "sha256": "93b1a5eece882a2e36f770838302d1ae7eb5dfecdfb0e2b362ccd807c108ac53"
+    },
+    {
+      "path": "frontend/src/hooks/usePageRefresh.js",
+      "sha256": "f09911d11966f492be93c3746e849cf9b3193dba080cef39f5ff70252ddd8486"
+    },
+    {
+      "path": "frontend/src/hooks/useLiveSync.js",
+      "sha256": "a2aae7ce2304236acfc0709c9e342d0f0f7e6a22320a96671cb324b93111bbdd"
+    },
+    {
+      "path": "frontend/src/services/storage/encryptedStorage.js",
+      "sha256": "4ae7f2b29b5e38a02ec30805b7b95342047526254fb48543dfdfda0e8511c391"
+    },
+    {
+      "path": "frontend/src/services/storage/encryptedStorage.web.js",
+      "sha256": "11c3e4f2fd4dacec2efb9d5924057bd50358ba96233f5cea3532a4f096f2ad86"
+    },
+    {
+      "path": "frontend/src/services/storage/persistedState.js",
+      "sha256": "f0054f77808ffd0571af17a56018b811feb22dfc5a09e8dfdf0696c260fc31b6"
+    },
+    {
+      "path": "frontend/src/services/storage/protectedImageCache.js",
+      "sha256": "c25464d23bfbe9986fda207c83a96d0872c70441f33a244a56d270e4ebda447e"
+    },
+    {
+      "path": "frontend/src/services/storage/protectedImageCache.web.js",
+      "sha256": "df49df6977dc5b46a1403d2ebd1660dbd2933c90dea1f5c2e52705d995b793d5"
+    },
+    {
+      "path": "frontend/src/components/common/ProtectedImage.jsx",
+      "sha256": "d70c8b8450d3c66fae40368f3189f651730db7d87cff9f6a036f66a61bb5ee20"
+    },
+    {
+      "path": "frontend/src/components/member/MemberTodaySnapshot.jsx",
+      "sha256": "316739d9ff56316d8d9882637819530b6125d8634d3054fe2eb55558b74f24e4"
+    },
+    {
+      "path": "frontend/src/components/admin/ClubHydrationReminder.jsx",
+      "sha256": "dde8a97fd3d013d2fcf9f0858dd4ed89d02d6cb5c8133cd117c0b3860439c00d"
+    },
+    {
+      "path": "frontend/src/screens/admin/UserDetailsScreen.jsx",
+      "sha256": "b5d49cc864fb84c476eea1503c45e6adc6e56a2626c8d7faf34b45c59f8dc814"
+    },
+    {
+      "path": "frontend/src/screens/user/SharedPhotoScreen.jsx",
+      "sha256": "30fb7b7117fb537dd6824d04d4c0211cb61d375efe27e41abd84aaa70ebffb64"
+    },
+    {
+      "path": "frontend/src/store/index.js",
+      "sha256": "1e4a8d582ff6a063922e952fa2cd76fbb71ac9607e0fa746e6a0733ffc5196ee"
+    },
+    {
+      "path": "frontend/src/store/slices/authSlice.js",
+      "sha256": "1309b5c16565e86c7d81350286433d6ee69276c808ba5dd2b472289fe2abf339"
+    },
+    {
+      "path": "frontend/src/store/slices/memberAccessSlice.js",
+      "sha256": "fdc8d56f196ed30a60618f22ae345a115285978c6fb54df2e99abaf47f148ec9"
+    },
+    {
+      "path": "frontend/src/store/slices/adminMemberJournalSlice.js",
+      "sha256": "8be5d8d26d7fb8ce679bb19b0c8c81fe607a717aea5a8296b880e2f4050d90bb"
+    },
+    {
+      "path": "frontend/src/utils/memberJournal.js",
+      "sha256": "e4232b475e0db47c0c3020e278c6b2720a5fa38da26e732a967a8ccc191d1369"
+    }
+  ],
+  "migrationFingerprints": [
+    {
+      "path": "backend/src/main/resources/db/migration/V1__init.sql",
+      "sha256": "29611798d1264ef7ad256181ce0697cd02254188ecb65384048d5c4f7abcd960"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V2__member_access_and_shared_activity.sql",
+      "sha256": "d5620892d0693a215d30c4106382cb51a7dd7e54b7a056692221a1736e727753"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V3__member_water_goal.sql",
+      "sha256": "e7a257324e04a0f7e291071b69ba5dad1fb4488ee2b345b3d9c30012cce849e9"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V4__profile_photos.sql",
+      "sha256": "18bd6e0d2c432a3f25315d7da05ff5bbe210601c5b1ccd506562c601ea53dd9b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V5__persistent_member_workflows.sql",
+      "sha256": "c7fbfbd24a196ad64932533b9c8011b7336c92b1ae74f9b47e43e6085a6f2a88"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V6__protect_supabase_tables.java",
+      "sha256": "6cb642fcc552f005d6306001269b5b480b923afb66a90a7e44a0b07dead1457a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V7__android_push_notifications.sql",
+      "sha256": "8771409aa470af0e92ea9d890343d1f950d678ef81876ffb20b8be29e0782a70"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V8__protect_push_tables.java",
+      "sha256": "aa4bd393eecb7851b131c25122b3e567a01bf44e98407518cee96eb2e2670be1"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V9__notification_workflows.sql",
+      "sha256": "a227726af3560476895bb51d73bbdee5e5591d5605a96dedb1589b483fdd5d79"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V10__secure_authentication.sql",
+      "sha256": "4535607bdb7d5a7ecdb95192924d300ccb0b018cdd06feb98830e6052d2e6a8e"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V11__email_verification.sql",
+      "sha256": "dda01cb2e4b743a8e1272d5a1d155dd1ac8ea232f18e84096e42fbfbe4e87498"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V12__decimal_meal_post_nutrition.sql",
+      "sha256": "bc3e3a561b0bfd2c2a707c58849370792fa435599ff0add87fb3e97e873da493"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V13__remove_admin_push_test_notifications.sql",
+      "sha256": "1f8afe3600a8587375a38ba615643069e63b8fecf1805d4715f94626b63b058a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V14__admin_profile_details.sql",
+      "sha256": "81d2d928597395a9ba76566383b4044f1c8b8dd4b3ef7b2dca2cbdc40a389300"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V15__web_push_subscriptions.sql",
+      "sha256": "eb750151bd3792787518a3642cf45b2e87ba9ef447fdd5c4d0658bc5b6bc419f"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V16__admin_read_indexes.sql",
+      "sha256": "9bed672043054dc60e3ea011f6b5945d5d65446a1db43090586533be38861cab"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V17__health_reports_habits_and_followups.sql",
+      "sha256": "26f99c165b6355dcbee247aa89b9b1e295d76399fa7a817197617628423f4682"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V18__notification_sound_and_quiet_defaults.sql",
+      "sha256": "c3e283dd6e3baccfbdaa8b9774c8d585fda7e16c72588375755be725ab664a1b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V19__notification_master_switch.sql",
+      "sha256": "c33341a38b375775068fabc8f75e2c927b3d7cf412c2f23e04b2411037e93566"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V20__durable_member_nudge_cooldown.sql",
+      "sha256": "a8fa27e1f1c9ae764d0551595ab8392fcf5d9888703f3ab5c334b85e6d522545"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V21__push_delivery_timing.sql",
+      "sha256": "37f7b8fff7e9df2044c25b169267de7a258d288ac87e81810a1ea972ed076b51"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V22__daily_adherence_targets.sql",
+      "sha256": "bda82cc6581f78e68b1b0cab5353facda235463a232607c8ac255cc8a8211d56"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V23__coach_plan_permissions_and_z_drink.sql",
+      "sha256": "940bca13095926f27a63ce2de0b32f28490b981d54870d314ba8512d6ce8d452"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V24__plan_view_access_and_daily_care_index.sql",
+      "sha256": "c9aa60eb7eadf29a231fd88a515881b9e578a4e4139940c53ce4f46e88aa884e"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V25__media_asset_storage.sql",
+      "sha256": "70379f3690db94a838af6b8009c246342e52813846392e0554814eb73bc6073c"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V26__protect_media_assets.java",
+      "sha256": "e3c7dcbde7a9df2c7b5349c33fbdd7d36511a57ebe17f013161e1003cf46ea7a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V27__media_retention_and_legacy_tracking.sql",
+      "sha256": "5115aab88296fb4be9763aff86d75c6a9410e487e46f8fb25607684ec0e3b398"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V28__history_indexes_and_delivery_leases.sql",
+      "sha256": "2b498db17c19c0844155051ebd979feef952f08a2a17ce970838bb0fa95dd373"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V29__protect_account_email_outbox.java",
+      "sha256": "90aa6b1d42f86f5f56c4dcff4e524fc29a5029e6153bc418a1372b6963284acd"
+    }
+  ],
+  "cleanup": {
+    "status": "complete",
+    "generatedTargetsRemoved": 13,
+    "temporaryLogsRemoved": true,
+    "webAndAndroidExportsRemoved": true,
+    "testReportsAndCompiledTestArtifactsRemoved": true,
+    "newMarkdownFiles": 0,
+    "newTestSourceFiles": 0,
+    "existingRegressionTestFiles": "Extended and preserved.",
+    "preExistingFixtureMedia": "Preserved. The existing fixture directory contained no images created during Phase 6."
+  },
+  "nextPhase": 7
+}

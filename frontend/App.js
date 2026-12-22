@@ -30,7 +30,7 @@ function AppContent() {
       const session = result.payload;
       if (session?.token) {
         const data = await readPersistedState(session.token, session.user.id);
-        if (active && data) dispatch({ type: 'app/hydrateCachedState', payload: { userId: session.user.id, data } });
+        if (active && data) dispatch({ type: 'app/hydrateCachedState', payload: { token: session.token, userId: session.user.id, data } });
       }
       if (active) {
         beginPersistedStateWrites();

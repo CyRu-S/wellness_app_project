@@ -19,7 +19,7 @@ export const updateCoachPlanPermission = (token, viewerId, canAssignPlans, canVi
 });
 
 export const getSharedMembers = (token) => request('/shared-members', {
-  headers: authHeaders(token),
+  headers: authHeaders(token), cachePolicy: 'network-only',
 });
 
 export const getSharedMemberAttention = (token, memberId) => request(`/shared-members/${memberId}/attention`, {
@@ -28,14 +28,14 @@ export const getSharedMemberAttention = (token, memberId) => request(`/shared-me
 
 export const getSharedMemberToday = async (token, memberId) => {
   const [today, nudges] = await Promise.all([
-    request(`/shared-members/${memberId}/today`, { headers: authHeaders(token) }),
+    request(`/shared-members/${memberId}/today`, { headers: authHeaders(token), cachePolicy: 'network-only' }),
     getSharedMemberAttention(token, memberId),
   ]);
   return { ...today, nudges };
 };
 
-export const getSharedMemberJournal = (token, memberId) => request(`/shared-members/${memberId}/journal`, {
-  headers: authHeaders(token),
+export const getSharedMemberJournal = (token, memberId) => request(`/shared-members/${memberId}/journal?historyLimit=20`, {
+  headers: authHeaders(token), cachePolicy: 'network-only',
 });
 
 export const nudgeSharedMember = (token, memberId, type, attentionId) => request(attentionId != null
@@ -44,7 +44,7 @@ export const nudgeSharedMember = (token, memberId, type, attentionId) => request
 });
 
 export const getSharedMemberPlan = (token, memberId) => request(`/shared-members/${memberId}/plan`, {
-  headers: authHeaders(token),
+  headers: authHeaders(token), cachePolicy: 'network-only',
 });
 
 export const saveSharedMemberPlan = (token, memberId, plan) => request(`/shared-members/${memberId}/plan`, {

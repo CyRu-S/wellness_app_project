@@ -89,7 +89,7 @@ function MealTimeline({ meals, token, onOpenPhoto }) {
                       onPress={() => onOpenPhoto(meal)}
                       style={({ pressed }) => [styles.photoPreview, pressed && styles.pressed]}
                     >
-                      <Image source={protectedImageSource(meal, token)} resizeMode="cover" style={styles.previewImage} />
+                      <Image source={protectedImageSource(meal, token, true)} resizeMode="cover" style={styles.previewImage} />
                       <LinearGradient colors={['transparent', 'rgba(2,38,38,0.78)']} style={styles.previewScrim} />
                       <View style={styles.previewCaption}><Ionicons name="expand-outline" size={16} color={colors.white} /><Text style={styles.previewText}>View check-in photo</Text></View>
                     </Pressable>

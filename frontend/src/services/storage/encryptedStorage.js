@@ -55,6 +55,10 @@ export async function removeEncryptedPrefix(prefix) {
   if (keys.length) await AsyncStorage.multiRemove(keys);
 }
 
+export async function removeEncryptedKey(key) {
+  await AsyncStorage.removeItem(key);
+}
+
 export async function clearEncryptedData() {
   if (Platform.OS === 'web') return;
   const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(CACHE_PREFIX) || key.startsWith(SNAPSHOT_PREFIX));

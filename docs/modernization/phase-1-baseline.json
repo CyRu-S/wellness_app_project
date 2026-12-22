@@ -1,0 +1,1978 @@
+{
+  "phase": 1,
+  "date": "2026-12-14",
+  "timezone": "Asia/Calcutta",
+  "repository": {
+    "head": "4f9a3c004a796dd41cc6dd430c7e94209230f188",
+    "worktreeWasDirty": true,
+    "preExistingChangesPreserved": [
+      " M .gitignore",
+      " D DESIGN.md",
+      " M README.md",
+      " M backend/pom.xml",
+      " D docs/android-push-notifications.md",
+      " D docs/api-contracts/README.md",
+      " D docs/authentication-setup.md",
+      " D docs/database/README.md",
+      " D docs/deployment.md",
+      " D docs/frontend-mobile-audit.md",
+      " D docs/gemini-food-analysis.md",
+      " D docs/optimization-2026-10-25.md",
+      " D docs/optimization-2026-11-01.md",
+      " D docs/pwa.md",
+      " D docs/railway-memory-results-2026-11-01.json",
+      " D docs/railway-memory-verification-2026-11-01.md",
+      " D docs/reminder-audit-2026-10-25.md",
+      " D docs/verification-2026-10-08.md",
+      " D docs/verification-2026-10-25.md",
+      " D docs/workflows/README.md",
+      " M frontend/app.config.js",
+      " D frontend/assets/fonts/FONT-LICENSE.md",
+      " D premium-audit.json",
+      "?? backend/README.md",
+      "?? frontend/README.md",
+      "?? frontend/assets/fonts/FONT-NOTICE.txt"
+    ],
+    "sourceFingerprintSha256": "3c3d048ebec84394d213751a61dd9af761a43bcc3db477d991641a006a585092",
+    "fingerprintNote": "SHA-256 over sorted allowlisted source/config paths and raw bytes. Includes working tree edits, not just HEAD. Secrets/local config excluded."
+  },
+  "environment": {
+    "os": "Windows 11 amd64",
+    "java": "Oracle 25.0.1",
+    "targetJava": 21,
+    "maven": "3.9.12",
+    "node": "22.19.0",
+    "npm": "10.9.3",
+    "dockerClient": "29.6.1",
+    "dockerEngine": "unavailable: desktop-linux named pipe absent",
+    "postgresqlCli": "psql, pg_dump and pg_restore not on PATH",
+    "pythonPsutil": "7.2.2"
+  },
+  "inventory": {
+    "backendMainJavaFiles": 152,
+    "backendPackages": {
+      "ai": 3,
+      "config": 7,
+      "controller": 23,
+      "dto": 28,
+      "entity": 21,
+      "exception": 4,
+      "repository": 21,
+      "root-or-migration": 3,
+      "scheduler": 3,
+      "security": 3,
+      "service": 36
+    },
+    "frontendSourceFiles": 159,
+    "frontendAreas": {
+      "components": 46,
+      "hooks": 6,
+      "i18n": 3,
+      "navigation": 4,
+      "screens": 39,
+      "services": 30,
+      "store": 13,
+      "theme": 2,
+      "utils": 16
+    },
+    "backendTestJavaFilesIncludingFixtures": 30,
+    "frontendTestFiles": 37,
+    "migrationCount": 24,
+    "tablesDeclaredByMigrations": [
+      "activity_sessions",
+      "daily_adherence_targets",
+      "email_verification_otps",
+      "health_profile_history",
+      "meal_items",
+      "meal_posts",
+      "meals",
+      "media_objects",
+      "member_access_grants",
+      "missed_events",
+      "notification_events",
+      "notification_preferences",
+      "password_reset_otps",
+      "plan_item_completions",
+      "plan_items",
+      "plans",
+      "products",
+      "push_deliveries",
+      "push_devices",
+      "user_profiles",
+      "users",
+      "water_logs"
+    ],
+    "largestSourceFiles": [
+      {
+        "path": "frontend/src/screens/admin/UserDetailsScreen.jsx",
+        "lines": 884
+      },
+      {
+        "path": "frontend/src/screens/admin/AdminDashboardScreen.jsx",
+        "lines": 623
+      },
+      {
+        "path": "backend/src/main/java/com/wellnessapp/service/PlanService.java",
+        "lines": 446
+      },
+      {
+        "path": "backend/src/main/java/com/wellnessapp/service/ReminderService.java",
+        "lines": 431
+      },
+      {
+        "path": "frontend/src/screens/admin/ManageMemberAccessScreen.jsx",
+        "lines": 410
+      },
+      {
+        "path": "backend/src/main/java/com/wellnessapp/service/MemberAccessService.java",
+        "lines": 394
+      },
+      {
+        "path": "frontend/src/i18n/displayTranslations.js",
+        "lines": 352
+      },
+      {
+        "path": "frontend/src/store/slices/memberAccessSlice.js",
+        "lines": 328
+      },
+      {
+        "path": "frontend/src/screens/admin/AdminMealInsightsScreen.jsx",
+        "lines": 302
+      },
+      {
+        "path": "frontend/src/store/slices/adminSlice.js",
+        "lines": 296
+      },
+      {
+        "path": "frontend/src/screens/admin/AdminMemberAccessScreen.jsx",
+        "lines": 294
+      },
+      {
+        "path": "frontend/src/screens/user/MealCaptureScreen.jsx",
+        "lines": 290
+      }
+    ]
+  },
+  "migrationFingerprints": [
+    {
+      "path": "backend/src/main/resources/db/migration/V1__init.sql",
+      "sha256": "29611798d1264ef7ad256181ce0697cd02254188ecb65384048d5c4f7abcd960"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V2__member_access_and_shared_activity.sql",
+      "sha256": "d5620892d0693a215d30c4106382cb51a7dd7e54b7a056692221a1736e727753"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V3__member_water_goal.sql",
+      "sha256": "e7a257324e04a0f7e291071b69ba5dad1fb4488ee2b345b3d9c30012cce849e9"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V4__profile_photos.sql",
+      "sha256": "18bd6e0d2c432a3f25315d7da05ff5bbe210601c5b1ccd506562c601ea53dd9b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V5__persistent_member_workflows.sql",
+      "sha256": "c7fbfbd24a196ad64932533b9c8011b7336c92b1ae74f9b47e43e6085a6f2a88"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V6__protect_supabase_tables.java",
+      "sha256": "6cb642fcc552f005d6306001269b5b480b923afb66a90a7e44a0b07dead1457a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V7__android_push_notifications.sql",
+      "sha256": "8771409aa470af0e92ea9d890343d1f950d678ef81876ffb20b8be29e0782a70"
+    },
+    {
+      "path": "backend/src/main/java/db/migration/V8__protect_push_tables.java",
+      "sha256": "aa4bd393eecb7851b131c25122b3e567a01bf44e98407518cee96eb2e2670be1"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V9__notification_workflows.sql",
+      "sha256": "a227726af3560476895bb51d73bbdee5e5591d5605a96dedb1589b483fdd5d79"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V10__secure_authentication.sql",
+      "sha256": "4535607bdb7d5a7ecdb95192924d300ccb0b018cdd06feb98830e6052d2e6a8e"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V11__email_verification.sql",
+      "sha256": "dda01cb2e4b743a8e1272d5a1d155dd1ac8ea232f18e84096e42fbfbe4e87498"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V12__decimal_meal_post_nutrition.sql",
+      "sha256": "bc3e3a561b0bfd2c2a707c58849370792fa435599ff0add87fb3e97e873da493"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V13__remove_admin_push_test_notifications.sql",
+      "sha256": "1f8afe3600a8587375a38ba615643069e63b8fecf1805d4715f94626b63b058a"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V14__admin_profile_details.sql",
+      "sha256": "81d2d928597395a9ba76566383b4044f1c8b8dd4b3ef7b2dca2cbdc40a389300"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V15__web_push_subscriptions.sql",
+      "sha256": "eb750151bd3792787518a3642cf45b2e87ba9ef447fdd5c4d0658bc5b6bc419f"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V16__admin_read_indexes.sql",
+      "sha256": "9bed672043054dc60e3ea011f6b5945d5d65446a1db43090586533be38861cab"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V17__health_reports_habits_and_followups.sql",
+      "sha256": "26f99c165b6355dcbee247aa89b9b1e295d76399fa7a817197617628423f4682"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V18__notification_sound_and_quiet_defaults.sql",
+      "sha256": "c3e283dd6e3baccfbdaa8b9774c8d585fda7e16c72588375755be725ab664a1b"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V19__notification_master_switch.sql",
+      "sha256": "c33341a38b375775068fabc8f75e2c927b3d7cf412c2f23e04b2411037e93566"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V20__durable_member_nudge_cooldown.sql",
+      "sha256": "a8fa27e1f1c9ae764d0551595ab8392fcf5d9888703f3ab5c334b85e6d522545"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V21__push_delivery_timing.sql",
+      "sha256": "37f7b8fff7e9df2044c25b169267de7a258d288ac87e81810a1ea972ed076b51"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V22__daily_adherence_targets.sql",
+      "sha256": "bda82cc6581f78e68b1b0cab5353facda235463a232607c8ac255cc8a8211d56"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V23__coach_plan_permissions_and_z_drink.sql",
+      "sha256": "940bca13095926f27a63ce2de0b32f28490b981d54870d314ba8512d6ce8d452"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/V24__plan_view_access_and_daily_care_index.sql",
+      "sha256": "c9aa60eb7eadf29a231fd88a515881b9e578a4e4139940c53ce4f46e88aa884e"
+    }
+  ],
+  "checks": {
+    "backendTest": {
+      "command": "mvn -B test",
+      "cwd": "backend",
+      "exitCode": 0,
+      "wallSeconds": 93.128,
+      "suites": 28,
+      "tests": 153,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "reportSelection": "Only classes reported by this invocation were counted; stale pre-existing Surefire XML files were excluded.",
+      "classes": [
+        "com.wellnessapp.AdminMemberJournalIntegrationTests",
+        "com.wellnessapp.AdminReadPerformanceTests",
+        "com.wellnessapp.ai.FoodAnalysisNormalizerTests",
+        "com.wellnessapp.ai.GeminiFoodAnalysisClientTests",
+        "com.wellnessapp.ApiCompressionIntegrationTests",
+        "com.wellnessapp.ApiEndToEndTests",
+        "com.wellnessapp.ConcurrentReadCacheIntegrationTests",
+        "com.wellnessapp.LiveUpdateIntegrationTests",
+        "com.wellnessapp.LiveUpdateTests",
+        "com.wellnessapp.MemberAccessApiIntegrationTests",
+        "com.wellnessapp.MemberAccessFeatureIntegrationTests",
+        "com.wellnessapp.MemberNudgeConcurrencyTests",
+        "com.wellnessapp.PersistentWorkflowIntegrationTests",
+        "com.wellnessapp.PushNotificationIntegrationTests",
+        "com.wellnessapp.ReminderSchedulingTests",
+        "com.wellnessapp.service.AiMealAnalysisServiceTests",
+        "com.wellnessapp.service.AuthenticationSecurityTests",
+        "com.wellnessapp.service.FoodAnalysisRateLimiterTests",
+        "com.wellnessapp.service.HerbalifeCaloriesTests",
+        "com.wellnessapp.service.MealPostRetentionBatchTests",
+        "com.wellnessapp.service.MediaStorageServiceTests",
+        "com.wellnessapp.service.MemoryOptimizationsTests",
+        "com.wellnessapp.service.ProfileServiceTest",
+        "com.wellnessapp.service.ReminderDailyResetTests",
+        "com.wellnessapp.service.TransientRecordRetentionTests",
+        "com.wellnessapp.WebPushEncryptionTests",
+        "com.wellnessapp.WeeklyAdherenceIntegrationTests",
+        "com.wellnessapp.WellnessAppApplicationTests"
+      ]
+    },
+    "frontendTest": {
+      "command": "npm test",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "wallSeconds": 10.69,
+      "runnerSeconds": 9.161,
+      "tests": 187,
+      "passed": 187,
+      "failed": 0,
+      "skipped": 0
+    },
+    "frontendLint": {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "wallSeconds": 36.452
+    },
+    "backendPackage": {
+      "command": "mvn -B -DskipTests package dependency:build-classpath \"-Dmdep.outputFile=target/memory-classpath.txt\" \"-Dmdep.includeScope=test\"",
+      "cwd": "backend",
+      "exitCode": 0,
+      "mavenSeconds": 2.764
+    },
+    "webExport": {
+      "command": "$env:EXPO_PUBLIC_WEB_API_URL='https://api.example.invalid/api'; npm run build:web",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "wallSeconds": 32.372,
+      "pwaPrecacheFiles": 52,
+      "purpose": "Build/verify only, not an API connectivity test or deployable production configuration"
+    },
+    "androidExport": {
+      "command": "$env:EXPO_PUBLIC_MOBILE_API_URL='https://api.example.invalid/api'; npx --no-install expo export --platform android --output-dir .expo-export-phase1 --clear",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "purpose": "Metro/Hermes bundle validation only. No APK/AAB, EAS cloud build, install or device test."
+    }
+  },
+  "sqlBaseline": {
+    "environment": "H2; existing AdminReadPerformanceTests; Hibernate prepared statement counts include authentication and service reads",
+    "oneAndThirtyMembers": {
+      "membersEndpoint": [
+        29,
+        29
+      ],
+      "workspaceEndpoint": [
+        43,
+        43
+      ],
+      "attentionEndpoint": [
+        4,
+        4
+      ]
+    },
+    "readOnlyRegression": "Tests assert zero entity writes during these admin reads.",
+    "scalarHistoryRegression": "Two-member history projection uses one statement and zero managed entity loads.",
+    "concurrentCacheRegression": "Existing test verifies one leaderboard computation for 35 concurrent members and invalidation after a hydration mutation."
+  },
+  "webBundleBaseline": {
+    "files": [
+      {
+        "path": "frontend/dist/_expo/static/js/web/__common-ae03876fc6e63436f5a28f141faadbfd.js",
+        "bytes": 275440,
+        "gzipBytes": 73893
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/__expo-metro-runtime-97703ae02682710149335928b974f18d.js",
+        "bytes": 10098,
+        "gzipBytes": 3901
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/AdminNavigator-9402cffb8c3b73de33350aef95eb358c.js",
+        "bytes": 230398,
+        "gzipBytes": 47642
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/AppEntry-20ac2f6d6baea5d097e1f44e545eb7ca.js",
+        "bytes": 1732319,
+        "gzipBytes": 471405
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/AuthNavigator-56c5655e5fe77c0b779cb528df2fd762.js",
+        "bytes": 30413,
+        "gzipBytes": 7968
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/index-abc9ea412e43980ab8530018a13e1a15.js",
+        "bytes": 45257,
+        "gzipBytes": 14860
+      },
+      {
+        "path": "frontend/dist/_expo/static/js/web/UserNavigator-0a508eabfa079e6453db76f4ae867ca3.js",
+        "bytes": 209791,
+        "gzipBytes": 49813
+      }
+    ],
+    "totalJsBytes": 2533716,
+    "totalGzipBytes": 669482,
+    "note": "Total of all seven chunks, not the initial network payload. Compression computed offline with Python gzip, not observed server transfer."
+  },
+  "androidBundleBaseline": [
+    {
+      "path": "frontend/.expo-export-phase1/_expo/static/js/android/AppEntry-9d1884a3c47aaf20c80f8d080be02550.hbc",
+      "bytes": 4077790
+    }
+  ],
+  "loadBaseline": {
+    "profile": "serial-c1",
+    "label": "phase1-2026-12-14",
+    "classes": "target/classes",
+    "rounds": 6,
+    "jvmFlags": [
+      "-Xms32m",
+      "-Xmx192m",
+      "-Xss512k",
+      "-XX:MaxMetaspaceSize=128m",
+      "-XX:ReservedCodeCacheSize=48m",
+      "-XX:MaxDirectMemorySize=32m",
+      "-XX:ActiveProcessorCount=2",
+      "-XX:+UseSerialGC",
+      "-XX:MinHeapFreeRatio=10",
+      "-XX:MaxHeapFreeRatio=20",
+      "-XX:-ShrinkHeapInSteps",
+      "-XX:TieredStopAtLevel=1"
+    ],
+    "exitCode": 0,
+    "runtime": "java version \"25.0.1\" 2025-10-21 LTS",
+    "photoBytes": 131072,
+    "photosOnly": false,
+    "workload": {
+      "requests": 1680,
+      "failures": 0,
+      "p50Ms": 13.31,
+      "p95Ms": 65.8,
+      "maxMs": 153.02,
+      "elapsedMs": 1352.51
+    },
+    "phases": [
+      {
+        "heapUsed": 89530376,
+        "gcTimeMs": 499,
+        "heapCommitted": 101744640,
+        "phase": "idle",
+        "nonHeapUsed": 123927192,
+        "threads": 23
+      },
+      {
+        "heapUsed": 89995488,
+        "gcTimeMs": 499,
+        "heapCommitted": 101744640,
+        "phase": "load",
+        "nonHeapUsed": 124059408,
+        "threads": 23
+      },
+      {
+        "heapUsed": 87591040,
+        "gcTimeMs": 669,
+        "heapCommitted": 109006848,
+        "phase": "recovery",
+        "nonHeapUsed": 128417232,
+        "threads": 44
+      },
+      {
+        "heapUsed": 82171952,
+        "gcTimeMs": 672,
+        "heapCommitted": 109006848,
+        "phase": "finished",
+        "nonHeapUsed": 129401536,
+        "threads": 43
+      }
+    ],
+    "memory": {
+      "startup": {
+        "meanMiB": 221.05,
+        "peakMiB": 303.38,
+        "endMiB": 291.55
+      },
+      "idle": {
+        "meanMiB": 292.22,
+        "peakMiB": 298.97,
+        "endMiB": 292.14
+      },
+      "load": {
+        "meanMiB": 302.86,
+        "peakMiB": 305.7,
+        "endMiB": 305.7
+      },
+      "recovery": {
+        "meanMiB": 306.89,
+        "peakMiB": 313.24,
+        "endMiB": 307.8
+      }
+    },
+    "cpuSeconds": 18.53,
+    "methodology": {
+      "members": 35,
+      "concurrency": 35,
+      "rounds": 6,
+      "pathsPerMemberPerRound": [
+        "/dashboard",
+        "/meals/today",
+        "/plans/today",
+        "/leaderboard",
+        "/notifications",
+        "/profile",
+        "/meal-posts",
+        "/meal-posts/{photoId}/image"
+      ],
+      "photos": "131072-byte synthetic JPEG-signature-padded fixtures, not fully decoded real photos",
+      "history": "14 days x 3 planned meals per member, 1470 fixture meal rows",
+      "database": "isolated in-memory H2 in PostgreSQL compatibility mode",
+      "clients": "Python HTTP load generator outside the measured JVM",
+      "runtime": "Oracle Java 25.0.1, Windows 11 amd64, 192 MiB maximum heap, SerialGC and C1-only compilation",
+      "warmup": "Admin and member reads before the measured phase; 20 seconds idle before load; 30 seconds recovery afterward",
+      "measurement": "Durations cover response body consumption. Aggregated member request latencies; six additional admin workspace requests and warmup are not in the 1680-request latency distribution. RSS sampled every 250 ms.",
+      "repeatability": "Single local run. Use the same JDK, OS, flags, fixtures and workload and multiple repetitions for comparisons. No production inference."
+    },
+    "limitations": [
+      "No p99 emitted by the existing harness.",
+      "No real PostgreSQL query plans, BUFFERS, pg_stat_statements or driver memory behavior measured.",
+      "No image uploads, S3, AI, provider delivery, Safari rendering or actual device workflow measured.",
+      "H2 stores fixture image bytes in JVM heap; future S3 baseline must account for the different data placement.",
+      "RSS is process memory, not Linux container cgroup billing memory. Peak samples may miss sub-250ms spikes.",
+      "CPU seconds include startup and recovery; no per-request CPU estimate.",
+      "No before/after improvement claimed."
+    ]
+  },
+  "backendDependencies": {
+    "command": "mvn -B dependency:tree \"-DoutputFile=target/phase1-dependency-tree.txt\"",
+    "resolved": [
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-cache",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-logging",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "ch.qos.logback",
+        "artifact": "logback-classic",
+        "type": "jar",
+        "version": "1.5.20",
+        "scope": "compile"
+      },
+      {
+        "group": "ch.qos.logback",
+        "artifact": "logback-core",
+        "type": "jar",
+        "version": "1.5.20",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.logging.log4j",
+        "artifact": "log4j-to-slf4j",
+        "type": "jar",
+        "version": "2.24.3",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.logging.log4j",
+        "artifact": "log4j-api",
+        "type": "jar",
+        "version": "2.24.3",
+        "scope": "compile"
+      },
+      {
+        "group": "org.slf4j",
+        "artifact": "jul-to-slf4j",
+        "type": "jar",
+        "version": "2.0.17",
+        "scope": "compile"
+      },
+      {
+        "group": "jakarta.annotation",
+        "artifact": "jakarta.annotation-api",
+        "type": "jar",
+        "version": "2.1.1",
+        "scope": "compile"
+      },
+      {
+        "group": "org.yaml",
+        "artifact": "snakeyaml",
+        "type": "jar",
+        "version": "2.4",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-context-support",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-beans",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-context",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "com.github.ben-manes.caffeine",
+        "artifact": "caffeine",
+        "type": "jar",
+        "version": "3.2.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.jspecify",
+        "artifact": "jspecify",
+        "type": "jar",
+        "version": "1.0.0",
+        "scope": "compile"
+      },
+      {
+        "group": "com.google.errorprone",
+        "artifact": "error_prone_annotations",
+        "type": "jar",
+        "version": "2.40.0",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-devtools",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-autoconfigure",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-web",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-json",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.datatype",
+        "artifact": "jackson-datatype-jdk8",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.module",
+        "artifact": "jackson-module-parameter-names",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-tomcat",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.tomcat.embed",
+        "artifact": "tomcat-embed-core",
+        "type": "jar",
+        "version": "10.1.48",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.tomcat.embed",
+        "artifact": "tomcat-embed-websocket",
+        "type": "jar",
+        "version": "10.1.48",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-web",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "io.micrometer",
+        "artifact": "micrometer-observation",
+        "type": "jar",
+        "version": "1.15.5",
+        "scope": "compile"
+      },
+      {
+        "group": "io.micrometer",
+        "artifact": "micrometer-commons",
+        "type": "jar",
+        "version": "1.15.5",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-webmvc",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-expression",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-validation",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.tomcat.embed",
+        "artifact": "tomcat-embed-el",
+        "type": "jar",
+        "version": "10.1.48",
+        "scope": "compile"
+      },
+      {
+        "group": "org.hibernate.validator",
+        "artifact": "hibernate-validator",
+        "type": "jar",
+        "version": "8.0.3.Final",
+        "scope": "compile"
+      },
+      {
+        "group": "jakarta.validation",
+        "artifact": "jakarta.validation-api",
+        "type": "jar",
+        "version": "3.0.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.jboss.logging",
+        "artifact": "jboss-logging",
+        "type": "jar",
+        "version": "3.6.1.Final",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml",
+        "artifact": "classmate",
+        "type": "jar",
+        "version": "1.7.1",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-data-jpa",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-jdbc",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "com.zaxxer",
+        "artifact": "HikariCP",
+        "type": "jar",
+        "version": "6.3.3",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-jdbc",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.hibernate.orm",
+        "artifact": "hibernate-core",
+        "type": "jar",
+        "version": "6.6.33.Final",
+        "scope": "compile"
+      },
+      {
+        "group": "jakarta.persistence",
+        "artifact": "jakarta.persistence-api",
+        "type": "jar",
+        "version": "3.1.0",
+        "scope": "compile"
+      },
+      {
+        "group": "jakarta.transaction",
+        "artifact": "jakarta.transaction-api",
+        "type": "jar",
+        "version": "2.0.1",
+        "scope": "compile"
+      },
+      {
+        "group": "org.hibernate.common",
+        "artifact": "hibernate-commons-annotations",
+        "type": "jar",
+        "version": "7.0.3.Final",
+        "scope": "runtime"
+      },
+      {
+        "group": "io.smallrye",
+        "artifact": "jandex",
+        "type": "jar",
+        "version": "3.2.0",
+        "scope": "runtime"
+      },
+      {
+        "group": "net.bytebuddy",
+        "artifact": "byte-buddy",
+        "type": "jar",
+        "version": "1.17.8",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.glassfish.jaxb",
+        "artifact": "jaxb-runtime",
+        "type": "jar",
+        "version": "4.0.6",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.glassfish.jaxb",
+        "artifact": "jaxb-core",
+        "type": "jar",
+        "version": "4.0.6",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.glassfish.jaxb",
+        "artifact": "txw2",
+        "type": "jar",
+        "version": "4.0.6",
+        "scope": "runtime"
+      },
+      {
+        "group": "com.sun.istack",
+        "artifact": "istack-commons-runtime",
+        "type": "jar",
+        "version": "4.1.2",
+        "scope": "runtime"
+      },
+      {
+        "group": "jakarta.inject",
+        "artifact": "jakarta.inject-api",
+        "type": "jar",
+        "version": "2.0.1",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.antlr",
+        "artifact": "antlr4-runtime",
+        "type": "jar",
+        "version": "4.13.0",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.data",
+        "artifact": "spring-data-jpa",
+        "type": "jar",
+        "version": "3.5.5",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.data",
+        "artifact": "spring-data-commons",
+        "type": "jar",
+        "version": "3.5.5",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-orm",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-tx",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-aspects",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.aspectj",
+        "artifact": "aspectjweaver",
+        "type": "jar",
+        "version": "1.9.24",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-security",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-aop",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.security",
+        "artifact": "spring-security-config",
+        "type": "jar",
+        "version": "6.5.6",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.security",
+        "artifact": "spring-security-core",
+        "type": "jar",
+        "version": "6.5.6",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.security",
+        "artifact": "spring-security-crypto",
+        "type": "jar",
+        "version": "6.5.6",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.security",
+        "artifact": "spring-security-web",
+        "type": "jar",
+        "version": "6.5.6",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-mail",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "compile"
+      },
+      {
+        "group": "org.eclipse.angus",
+        "artifact": "jakarta.mail",
+        "type": "jar",
+        "version": "2.0.5",
+        "scope": "compile"
+      },
+      {
+        "group": "jakarta.activation",
+        "artifact": "jakarta.activation-api",
+        "type": "jar",
+        "version": "2.1.4",
+        "scope": "compile"
+      },
+      {
+        "group": "org.eclipse.angus",
+        "artifact": "angus-activation",
+        "type": "jar",
+        "version": "2.0.3",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.postgresql",
+        "artifact": "postgresql",
+        "type": "jar",
+        "version": "42.7.8",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.checkerframework",
+        "artifact": "checker-qual",
+        "type": "jar",
+        "version": "3.49.5",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.flywaydb",
+        "artifact": "flyway-core",
+        "type": "jar",
+        "version": "11.7.2",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.dataformat",
+        "artifact": "jackson-dataformat-toml",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.core",
+        "artifact": "jackson-core",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.datatype",
+        "artifact": "jackson-datatype-jsr310",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.core",
+        "artifact": "jackson-annotations",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.flywaydb",
+        "artifact": "flyway-database-postgresql",
+        "type": "jar",
+        "version": "11.7.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springdoc",
+        "artifact": "springdoc-openapi-starter-webmvc-ui",
+        "type": "jar",
+        "version": "2.8.14",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springdoc",
+        "artifact": "springdoc-openapi-starter-webmvc-api",
+        "type": "jar",
+        "version": "2.8.14",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springdoc",
+        "artifact": "springdoc-openapi-starter-common",
+        "type": "jar",
+        "version": "2.8.14",
+        "scope": "compile"
+      },
+      {
+        "group": "io.swagger.core.v3",
+        "artifact": "swagger-core-jakarta",
+        "type": "jar",
+        "version": "2.2.38",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.commons",
+        "artifact": "commons-lang3",
+        "type": "jar",
+        "version": "3.17.0",
+        "scope": "compile"
+      },
+      {
+        "group": "io.swagger.core.v3",
+        "artifact": "swagger-annotations-jakarta",
+        "type": "jar",
+        "version": "2.2.38",
+        "scope": "compile"
+      },
+      {
+        "group": "io.swagger.core.v3",
+        "artifact": "swagger-models-jakarta",
+        "type": "jar",
+        "version": "2.2.38",
+        "scope": "compile"
+      },
+      {
+        "group": "com.fasterxml.jackson.dataformat",
+        "artifact": "jackson-dataformat-yaml",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.webjars",
+        "artifact": "swagger-ui",
+        "type": "jar",
+        "version": "5.30.1",
+        "scope": "compile"
+      },
+      {
+        "group": "org.webjars",
+        "artifact": "webjars-locator-lite",
+        "type": "jar",
+        "version": "1.1.2",
+        "scope": "compile"
+      },
+      {
+        "group": "io.jsonwebtoken",
+        "artifact": "jjwt-api",
+        "type": "jar",
+        "version": "0.12.6",
+        "scope": "compile"
+      },
+      {
+        "group": "io.jsonwebtoken",
+        "artifact": "jjwt-impl",
+        "type": "jar",
+        "version": "0.12.6",
+        "scope": "runtime"
+      },
+      {
+        "group": "io.jsonwebtoken",
+        "artifact": "jjwt-jackson",
+        "type": "jar",
+        "version": "0.12.6",
+        "scope": "runtime"
+      },
+      {
+        "group": "com.fasterxml.jackson.core",
+        "artifact": "jackson-databind",
+        "type": "jar",
+        "version": "2.19.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.projectlombok",
+        "artifact": "lombok",
+        "type": "jar",
+        "version": "1.18.42",
+        "scope": "provided"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-starter-test",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "test"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-test",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "test"
+      },
+      {
+        "group": "org.springframework.boot",
+        "artifact": "spring-boot-test-autoconfigure",
+        "type": "jar",
+        "version": "3.5.7",
+        "scope": "test"
+      },
+      {
+        "group": "com.jayway.jsonpath",
+        "artifact": "json-path",
+        "type": "jar",
+        "version": "2.9.0",
+        "scope": "test"
+      },
+      {
+        "group": "jakarta.xml.bind",
+        "artifact": "jakarta.xml.bind-api",
+        "type": "jar",
+        "version": "4.0.4",
+        "scope": "compile"
+      },
+      {
+        "group": "net.minidev",
+        "artifact": "json-smart",
+        "type": "jar",
+        "version": "2.5.2",
+        "scope": "test"
+      },
+      {
+        "group": "net.minidev",
+        "artifact": "accessors-smart",
+        "type": "jar",
+        "version": "2.5.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.ow2.asm",
+        "artifact": "asm",
+        "type": "jar",
+        "version": "9.7.1",
+        "scope": "test"
+      },
+      {
+        "group": "org.assertj",
+        "artifact": "assertj-core",
+        "type": "jar",
+        "version": "3.27.6",
+        "scope": "test"
+      },
+      {
+        "group": "org.awaitility",
+        "artifact": "awaitility",
+        "type": "jar",
+        "version": "4.2.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.hamcrest",
+        "artifact": "hamcrest",
+        "type": "jar",
+        "version": "3.0",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.jupiter",
+        "artifact": "junit-jupiter",
+        "type": "jar",
+        "version": "5.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.jupiter",
+        "artifact": "junit-jupiter-api",
+        "type": "jar",
+        "version": "5.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.opentest4j",
+        "artifact": "opentest4j",
+        "type": "jar",
+        "version": "1.3.0",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.platform",
+        "artifact": "junit-platform-commons",
+        "type": "jar",
+        "version": "1.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.apiguardian",
+        "artifact": "apiguardian-api",
+        "type": "jar",
+        "version": "1.1.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.jupiter",
+        "artifact": "junit-jupiter-params",
+        "type": "jar",
+        "version": "5.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.jupiter",
+        "artifact": "junit-jupiter-engine",
+        "type": "jar",
+        "version": "5.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.junit.platform",
+        "artifact": "junit-platform-engine",
+        "type": "jar",
+        "version": "1.12.2",
+        "scope": "test"
+      },
+      {
+        "group": "org.mockito",
+        "artifact": "mockito-core",
+        "type": "jar",
+        "version": "5.17.0",
+        "scope": "test"
+      },
+      {
+        "group": "net.bytebuddy",
+        "artifact": "byte-buddy-agent",
+        "type": "jar",
+        "version": "1.17.8",
+        "scope": "test"
+      },
+      {
+        "group": "org.objenesis",
+        "artifact": "objenesis",
+        "type": "jar",
+        "version": "3.3",
+        "scope": "test"
+      },
+      {
+        "group": "org.mockito",
+        "artifact": "mockito-junit-jupiter",
+        "type": "jar",
+        "version": "5.17.0",
+        "scope": "test"
+      },
+      {
+        "group": "org.skyscreamer",
+        "artifact": "jsonassert",
+        "type": "jar",
+        "version": "1.5.3",
+        "scope": "test"
+      },
+      {
+        "group": "com.vaadin.external.google",
+        "artifact": "android-json",
+        "type": "jar",
+        "version": "0.0.20131108.vaadin1",
+        "scope": "test"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-core",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-jcl",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "compile"
+      },
+      {
+        "group": "org.springframework",
+        "artifact": "spring-test",
+        "type": "jar",
+        "version": "6.2.12",
+        "scope": "test"
+      },
+      {
+        "group": "org.xmlunit",
+        "artifact": "xmlunit-core",
+        "type": "jar",
+        "version": "2.10.4",
+        "scope": "test"
+      },
+      {
+        "group": "com.h2database",
+        "artifact": "h2",
+        "type": "jar",
+        "version": "2.3.232",
+        "scope": "test"
+      },
+      {
+        "group": "nl.martijndwars",
+        "artifact": "web-push",
+        "type": "jar",
+        "version": "5.1.2",
+        "scope": "compile"
+      },
+      {
+        "group": "org.apache.httpcomponents",
+        "artifact": "httpasyncclient",
+        "type": "jar",
+        "version": "4.1.5",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.apache.httpcomponents",
+        "artifact": "httpcore",
+        "type": "jar",
+        "version": "4.4.16",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.apache.httpcomponents",
+        "artifact": "httpcore-nio",
+        "type": "jar",
+        "version": "4.4.16",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.apache.httpcomponents",
+        "artifact": "httpclient",
+        "type": "jar",
+        "version": "4.5.13",
+        "scope": "runtime"
+      },
+      {
+        "group": "commons-codec",
+        "artifact": "commons-codec",
+        "type": "jar",
+        "version": "1.18.0",
+        "scope": "runtime"
+      },
+      {
+        "group": "org.bouncycastle",
+        "artifact": "bcprov-jdk18on",
+        "type": "jar",
+        "version": "1.86",
+        "scope": "compile"
+      },
+      {
+        "group": "org.bitbucket.b_c",
+        "artifact": "jose4j",
+        "type": "jar",
+        "version": "0.9.6",
+        "scope": "compile"
+      },
+      {
+        "group": "org.slf4j",
+        "artifact": "slf4j-api",
+        "type": "jar",
+        "version": "2.0.17",
+        "scope": "compile"
+      }
+    ],
+    "advisoryCoverage": "Selected official advisory review only. Full automated Java dependency vulnerability scan and exploitability assessment remain pending."
+  },
+  "frontendDependencyAudit": {
+    "command": "$env:NODE_TLS_REJECT_UNAUTHORIZED='1'; npm audit --json --strict-ssl=true --fetch-retries=0 --fetch-timeout=15000",
+    "exitCode": 1,
+    "exitMeaning": "Audit found advisories; request completed successfully.",
+    "tlsVerification": "The initial invocation inherited disabled Node TLS verification from the host. A rerun explicitly enabled verification and strict-ssl and reproduced the same counts. No host environment settings were changed persistently.",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 13,
+      "high": 4,
+      "critical": 1,
+      "total": 18
+    },
+    "dependencyCounts": {
+      "prod": 564,
+      "dev": 249,
+      "optional": 51,
+      "peer": 1,
+      "peerOptional": 0,
+      "total": 836
+    },
+    "packages": [
+      {
+        "name": "@expo/cli",
+        "installedVersions": [
+          "58.1.15"
+        ],
+        "severity": "high",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "@expo/fingerprint",
+        "installedVersions": [
+          "0.21.6"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": {
+          "name": "expo",
+          "version": "52.0.49",
+          "isSemVerMajor": true
+        },
+        "advisories": []
+      },
+      {
+        "name": "@typescript-eslint/eslint-plugin",
+        "installedVersions": [
+          "8.67.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "@typescript-eslint/parser",
+        "installedVersions": [
+          "8.67.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "@typescript-eslint/type-utils",
+        "installedVersions": [
+          "8.67.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "@typescript-eslint/typescript-estree",
+        "installedVersions": [
+          "8.67.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "@typescript-eslint/utils",
+        "installedVersions": [
+          "8.67.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": []
+      },
+      {
+        "name": "cross-spawn",
+        "installedVersions": [
+          "7.0.6"
+        ],
+        "severity": "critical",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "cross-spawn",
+            "severity": "critical",
+            "title": "cross-spawn: Command injection on Windows when spawning batch files",
+            "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+            "range": ">=7.0.0 <7.1.0"
+          },
+          {
+            "name": "cross-spawn",
+            "severity": "high",
+            "title": "cross-spawn: Argument injection on Windows via backslashes before a double quote",
+            "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
+            "range": ">=7.0.4 <7.1.0"
+          },
+          {
+            "name": "cross-spawn",
+            "severity": "high",
+            "title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
+            "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
+            "range": ">=7.0.0 <7.1.1"
+          }
+        ]
+      },
+      {
+        "name": "css-select",
+        "installedVersions": [
+          "5.2.2"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": {
+          "name": "react-native-svg",
+          "version": "10.0.0",
+          "isSemVerMajor": true
+        },
+        "advisories": []
+      },
+      {
+        "name": "css-what",
+        "installedVersions": [
+          "6.2.2"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": {
+          "name": "react-native-svg",
+          "version": "10.0.0",
+          "isSemVerMajor": true
+        },
+        "advisories": [
+          {
+            "name": "css-what",
+            "severity": "moderate",
+            "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+            "url": "https://github.com/advisories/GHSA-4x64-245j-54h4",
+            "range": ">=3.0.0 <8.1.0"
+          },
+          {
+            "name": "css-what",
+            "severity": "moderate",
+            "title": "css-what: Deeply nested selectors overflow the parser call stack",
+            "url": "https://github.com/advisories/GHSA-2xp8-p559-r942",
+            "range": ">=2.0.0 <8.1.0"
+          },
+          {
+            "name": "css-what",
+            "severity": "moderate",
+            "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+            "url": "https://github.com/advisories/GHSA-9j36-46c5-8qff",
+            "range": ">=3.0.0 <8.1.0"
+          }
+        ]
+      },
+      {
+        "name": "expo",
+        "installedVersions": [
+          "58.0.19"
+        ],
+        "severity": "moderate",
+        "direct": true,
+        "fixAvailable": {
+          "name": "expo",
+          "version": "52.0.49",
+          "isSemVerMajor": true
+        },
+        "advisories": []
+      },
+      {
+        "name": "glob",
+        "installedVersions": [
+          "13.0.6"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "glob",
+            "severity": "moderate",
+            "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+            "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+            "range": ">=9.0.0 <13.0.7"
+          },
+          {
+            "name": "glob",
+            "severity": "moderate",
+            "title": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`",
+            "url": "https://github.com/advisories/GHSA-qxr8-q827-836c",
+            "range": ">=13.0.5 <=14.0.5"
+          },
+          {
+            "name": "glob",
+            "severity": "moderate",
+            "title": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces",
+            "url": "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+            "range": "<=14.0.5"
+          }
+        ]
+      },
+      {
+        "name": "minimatch",
+        "installedVersions": [
+          "10.2.6",
+          "3.1.5"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": {
+          "name": "expo",
+          "version": "52.0.49",
+          "isSemVerMajor": true
+        },
+        "advisories": [
+          {
+            "name": "minimatch",
+            "severity": "moderate",
+            "title": "minimatch has potential denial of service via globparts amplification",
+            "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+            "range": ">=7.0.0 <11.0.1"
+          },
+          {
+            "name": "minimatch",
+            "severity": "moderate",
+            "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+            "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+            "range": ">=7.4.0 <=11.0.7"
+          }
+        ]
+      },
+      {
+        "name": "node-forge",
+        "installedVersions": [
+          "1.4.0"
+        ],
+        "severity": "high",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: ASN.1 OID first arc truncation in asn1.oidToDer",
+            "url": "https://github.com/advisories/GHSA-4642-5mcj-2rqw",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: Prototype Pollution in forge.http cookie handling via a malicious Set-Cookie",
+            "url": "https://github.com/advisories/GHSA-6wvx-3r32-xmcg",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: TLS client crash when the server sends no certificate",
+            "url": "https://github.com/advisories/GHSA-525v-9gp9-w22h",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: Regular expression denial of service in PEM decoding (pem.decode)",
+            "url": "https://github.com/advisories/GHSA-7wch-p9px-956x",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: Denial of Service via infinite loop in BigInteger.modInverse() with negative input (incomplete fix of CVE-2026-33891)",
+            "url": "https://github.com/advisories/GHSA-h6cr-wjv9-3cpp",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: verifyCertificateChain() removes trusted CA certificates with the same subject from the CA store",
+            "url": "https://github.com/advisories/GHSA-4487-j8r4-4g2f",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: AES-GCM authentication bypass via unvalidated tagLength option",
+            "url": "https://github.com/advisories/GHSA-5cwg-6vw7-rj6p",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: PKCS#12 MAC forgery and constant-key PBE via zero iteration count",
+            "url": "https://github.com/advisories/GHSA-jc66-7q78-782g",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: Denial of service in TLS record processing via a record interleaved with a fragmented handshake message",
+            "url": "https://github.com/advisories/GHSA-8hrf-8g6f-7xwp",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: Denial of service in TLS record processing via call stack exhaustion",
+            "url": "https://github.com/advisories/GHSA-hqq3-7jhf-c5jx",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: X.509 basicConstraints bypass in verifyCertificateChain() via deprecated extension OIDs 2.5.29.10 and 2.5.29.13",
+            "url": "https://github.com/advisories/GHSA-5x38-2vff-x55p",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: Certificate signature verified with the issuer's RSA signature scheme",
+            "url": "https://github.com/advisories/GHSA-9wg5-mj3p-v49q",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: Incomplete PKCS#7 padding validation in AES/DES CBC and ECB decryption",
+            "url": "https://github.com/advisories/GHSA-2vgq-wchc-25w7",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: X.509 pathLenConstraint not enforced by verifyCertificateChain() for CA certificates without keyUsage",
+            "url": "https://github.com/advisories/GHSA-h46v-rmh6-fq4f",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: RSA PKCS#1 v1.5 signature forgery via non-canonical DigestInfo encoding",
+            "url": "https://github.com/advisories/GHSA-6qrw-m8cv-hcxf",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: Ed25519 signature verification accepts small-order public keys",
+            "url": "https://github.com/advisories/GHSA-6889-vf6x-f3g5",
+            "range": "<=1.4.2"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: TLS client crash on an unsupported ServerHello compression method",
+            "url": "https://github.com/advisories/GHSA-w4xr-hqv8-ch44",
+            "range": "<=1.4.2"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: TLS client crash on a handshake record received without a session",
+            "url": "https://github.com/advisories/GHSA-j8rw-jp99-435v",
+            "range": "<=1.4.2"
+          },
+          {
+            "name": "node-forge",
+            "severity": "moderate",
+            "title": "Forge: ReDoS in forge.http response header and cookie trimming",
+            "url": "https://github.com/advisories/GHSA-6cv4-p8m7-4r25",
+            "range": ">=0.1.2 <=1.4.2"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "node-forge: RSA PKCS#1 v1.5 signature forgery via extra elements in nested DigestAlgorithm",
+            "url": "https://github.com/advisories/GHSA-2g46-22mc-6gwp",
+            "range": "<=1.4.0"
+          },
+          {
+            "name": "node-forge",
+            "severity": "low",
+            "title": "Forge: RSA multi-prime private keys are read as two-prime keys, and signatures leak a factor of the modulus",
+            "url": "https://github.com/advisories/GHSA-w73w-hhm4-q25p",
+            "range": "<=1.4.3"
+          },
+          {
+            "name": "node-forge",
+            "severity": "high",
+            "title": "Forge: ASN.1 resource exhaustion via BIT STRING decoding in asn1.fromDer",
+            "url": "https://github.com/advisories/GHSA-rhr8-3pm8-cq29",
+            "range": "<=1.4.0"
+          }
+        ]
+      },
+      {
+        "name": "react-native-svg",
+        "installedVersions": [
+          "15.16.0"
+        ],
+        "severity": "moderate",
+        "direct": true,
+        "fixAvailable": {
+          "name": "react-native-svg",
+          "version": "10.0.0",
+          "isSemVerMajor": true
+        },
+        "advisories": []
+      },
+      {
+        "name": "terser",
+        "installedVersions": [
+          "5.50.0"
+        ],
+        "severity": "moderate",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "terser",
+            "severity": "moderate",
+            "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+            "url": "https://github.com/advisories/GHSA-6jpm-p5cq-9q44",
+            "range": ">=5.0.0 <5.51.3"
+          }
+        ]
+      },
+      {
+        "name": "ws",
+        "installedVersions": [
+          "7.5.13",
+          "8.22.0"
+        ],
+        "severity": "high",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "ws",
+            "severity": "high",
+            "title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+            "url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr",
+            "range": ">=8.0.0 <8.23.0"
+          },
+          {
+            "name": "ws",
+            "severity": "high",
+            "title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+            "url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr",
+            "range": ">=7.0.0 <7.5.14"
+          }
+        ]
+      },
+      {
+        "name": "zod",
+        "installedVersions": [
+          "3.25.76"
+        ],
+        "severity": "high",
+        "direct": false,
+        "fixAvailable": true,
+        "advisories": [
+          {
+            "name": "zod",
+            "severity": "high",
+            "title": "Zod can exhaust memory while validating oversized constrained collections",
+            "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+            "range": "<4.6.6"
+          }
+        ]
+      }
+    ],
+    "warning": "Counts are affected package entries, including propagated parent entries and build tools, not unique CVEs or proven deployed exploits. Forced audit fixes can propose incompatible major downgrades."
+  },
+  "reproduction": {
+    "isolatedLoadPreparation": "From backend: mvn -B -DskipTests test-compile dependency:build-classpath \"-Dmdep.outputFile=target/memory-classpath.txt\" \"-Dmdep.includeScope=test\"",
+    "isolatedLoadCommand": "From backend: python scripts/memory_benchmark.py --profile serial-c1 --label phase1-2026-12-14 --rounds 6",
+    "loadRequirement": "Python psutil; H2 fixture harness excludes local configuration and disables external credentials. Keep generated fixture tokens and raw logs out of Git; remove phase-generated files after success.",
+    "doNotRunAgainstProduction": [
+      "backend/scripts/smoke_test.py creates verification accounts on its configured API",
+      "backend/scripts/database_admin.py includes destructive operations and is not a migration tool"
+    ],
+    "measurementNote": "Some tests/lint/export tasks overlapped in time. Timings are observed local checks, not calibrated microbenchmarks."
+  },
+  "notMeasured": [
+    "Production database row/byte counts and Supabase egress attribution",
+    "PostgreSQL EXPLAIN ANALYZE/BUFFERS and RLS/role compatibility",
+    "Railway resource usage, service configuration, backup restoration and actual bills",
+    "Real image upload/download transfer sizes and network/cache hit rates",
+    "p99 latency, production API payload sizes, per-endpoint production latency and CPU distributions",
+    "Object store integration, iPhone Safari/PWA device behavior, Android APK/AAB build and physical devices"
+  ],
+  "artifactPolicy": "Retain this sanitized JSON and the audit/tracker only. Remove newly generated phase logs, test reports and temporary working/export artifacts after successful verification; preserve existing source tests and user files.",
+  "cleanupVerified": {
+    "phaseLogsAndRawAuditOutputsRemoved": true,
+    "currentRunSurefireReportsAndDumpRemoved": true,
+    "phaseMemoryBenchmarkArtifactsRemoved": true,
+    "verificationExportsRemoved": true,
+    "newTestSourceFilesCreated": 0,
+    "newMarkdownFilesCreated": 0,
+    "preExistingWorktreeChangesPreserved": true,
+    "retainedDeliverables": [
+      "implementation-tracker.json",
+      "phase-1-audit.json",
+      "phase-1-baseline.json"
+    ]
+  }
+}

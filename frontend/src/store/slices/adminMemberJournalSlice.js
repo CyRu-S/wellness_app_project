@@ -52,6 +52,7 @@ const slice = createSlice({
       .addCase(loadAdminMemberJournal.rejected, (state, action) => {
         const requestedId = action.payload?.requestedId ?? action.meta.arg.memberId;
         if (state.requests[requestedId]?.requestId !== action.meta.requestId) return;
+        if ([401, 403, 404].includes(action.payload?.status)) delete state.byMemberId[requestedId];
         state.requests[requestedId] = {
           status: 'failed',
           error: { message: action.payload?.message || action.error?.message || 'Unable to load member journal.', status: action.payload?.status || null },

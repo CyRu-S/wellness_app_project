@@ -1,0 +1,284 @@
+{
+  "phase": 2,
+  "date": "2026-12-18",
+  "status": "ready_for_phase_3",
+  "architecture": "phase-2-architecture.json",
+  "railwaySetup": "railway-setup.json",
+  "scopeRule": "Implement only the next phase when the user requests continuation. A phase may contain several small coherent changes and its necessary verification, then stops.",
+  "phase3WorkPackages": [
+    {
+      "id": "P3-01",
+      "name": "Validated storage configuration and SDK dependency boundary",
+      "files": [
+        "backend/pom.xml",
+        "backend/src/main/resources/application.properties",
+        "backend/application-local.properties.example",
+        "backend/src/main/java/com/wellnessapp/config",
+        "backend/railway.toml",
+        "backend/railpack.json"
+      ],
+      "changes": [
+        "Add typed media/S3 settings with safe local defaults and fail-fast S3 credential/endpoint validation",
+        "Add BOM-aligned AWS SDK v2 s3/url-connection-client and exclude unused HTTP transports",
+        "Add and verify TwelveMonkeys WebP decoding only for the existing supported upload format",
+        "Consolidate the effective Railway JVM startup definition, accounting for the observed dashboard MaxRAMPercentage=50 override; prepare and verify the effective command/resource limits at an explicitly approved deployment",
+        "Keep JDBC DB_URL, DB_USER and DB_PASSWORD compatible with existing local configuration and Railway reference variables"
+      ],
+      "acceptance": [
+        "No secrets committed or printed",
+        "Database/filesystem mode works without S3 credentials",
+        "S3 mode rejects incomplete configuration and does not silently write BYTEA",
+        "Resolved dependency tree contains only justified runtime transports and the selected versions are pinned"
+      ]
+    },
+    {
+      "id": "P3-02",
+      "name": "Additive metadata and cleanup schema",
+      "files": [
+        "backend/src/main/resources/db/migration/V25__media_asset_storage.sql (proposed next migration; recheck sequence at implementation)",
+        "backend/src/main/java/com/wellnessapp/entity",
+        "backend/src/main/java/com/wellnessapp/repository"
+      ],
+      "changes": [
+        "Create media_assets and durable media_deletion_tasks",
+        "Add nullable meal/profile asset references and indexes justified by their lookups",
+        "Permit expired meal media fields without deleting meal facts",
+        "Add PostgreSQL-specific protection for the new tables without requiring Supabase roles on Railway",
+        "Ensure deletion tasks survive account cascades and ownerless assets deny reads"
+      ],
+      "acceptance": [
+        "All V1-V24 source hashes match the baseline",
+        "Flyway validates and migrates both an empty PostgreSQL 17 schema and a restored V24 schema",
+        "Existing IDs, relationships, password hashes, nutrition and migration history are preserved",
+        "Owner/RLS behavior is checked on PostgreSQL, including the non-superuser schema-owner runtime role"
+      ]
+    },
+    {
+      "id": "P3-03",
+      "name": "Media object adapters and bounded normalization",
+      "files": [
+        "backend/src/main/java/com/wellnessapp/service/MediaStorageService.java",
+        "backend/src/main/java/com/wellnessapp/media (new cohesive package)",
+        "backend/src/test/java/com/wellnessapp/service/MediaStorageServiceTests.java",
+        "backend/src/test/java/com/wellnessapp/service/MemoryOptimizationsTests.java"
+      ],
+      "changes": [
+        "Implement S3, local filesystem and eligible legacy database read paths",
+        "Inspect image dimensions/format before allocation and validate real image content",
+        "Normalize new full/thumbnail JPEGs while stripping unnecessary metadata",
+        "Use immutable generated keys and close streams/temp files after success, cancellation or failure",
+        "Reserve one processing slot with bounded input and no unbounded background queue"
+      ],
+      "acceptance": [
+        "Valid JPEG, PNG and WebP remain supported; forged/truncated or excessive input is rejected",
+        "A normal twelve-megapixel iPhone file is handled within measured memory limits",
+        "S3 put/head/get/delete and address style are verified against an isolated compatible store or disposable Railway test bucket",
+        "Checksum/header compatibility is observed rather than assumed from AWS behavior",
+        "Legacy reads still return original bytes and do not load batches of blobs into memory"
+      ]
+    },
+    {
+      "id": "P3-04",
+      "name": "Integrate durable upload finalization across all photo workflows",
+      "files": [
+        "backend/src/main/java/com/wellnessapp/service/MealPostService.java",
+        "backend/src/main/java/com/wellnessapp/service/ProfileService.java",
+        "backend/src/main/java/com/wellnessapp/service/AuthService.java",
+        "backend/src/main/java/com/wellnessapp/service/MemberAccessService.java",
+        "backend/src/main/java/com/wellnessapp/dto/mealpost/MealPostResponse.java"
+      ],
+      "changes": [
+        "Create durable PENDING assets before object upload and attach them atomically afterward",
+        "Move external storage waits outside relational transactions",
+        "Preserve meal request idempotency, planned completion, registration approval and profile replacement behavior",
+        "Queue cleanup for failed finalization, replaced media and explicit account deletion",
+        "Preserve existing proxy image endpoints and add nullable metadata without forcing existing clients onto signed URLs"
+      ],
+      "acceptance": [
+        "Object upload success followed by database failure leaves durable cleanup evidence",
+        "Duplicate/concurrent meal requests produce a single committed business result",
+        "Concurrent profile replacements do not delete the winning photo",
+        "Suspended or revoked actors cannot finalize or retrieve media",
+        "Account deletion queues all object locators before cascading user rows",
+        "No S3 call runs with an application database transaction open"
+      ]
+    },
+    {
+      "id": "P3-05",
+      "name": "Repository-side PostgreSQL migration preparation and local checks",
+      "files": [
+        "backend/scripts (safe migration utilities and read-only inspection)",
+        "docker-compose.yml",
+        "docs/modernization/railway-setup.json",
+        "docs/modernization/implementation-tracker.json"
+      ],
+      "changes": [
+        "Add a preflight/backup/restore workflow that refuses unintended or nonempty destinations",
+        "Use PostgreSQL 17 tools, protected connection settings and an explicit application schema/table manifest",
+        "Inventory sequences, foreign keys, Flyway, defaults/functions, extensions, owners and RLS before restore",
+        "Use a separate rehearsal environment with integrations and schedulers disabled",
+        "Document required environment names using the actually implemented configuration"
+      ],
+      "acceptance": [
+        "Dry-run does not alter source or destination",
+        "Read-only source checks are explicitly transaction-enforced, not merely libpq startup options",
+        "No reset-members or destructive verification-account helper is used as migration tooling",
+        "No production deployment, credential cutover, legacy byte purge or source deletion occurs"
+      ]
+    }
+  ],
+  "followingPhases": [
+    {
+      "phase": 4,
+      "deliver": [
+        "Bounded resumable image transfer with dry-run, deterministic association identities, size and streamed GET/SHA-256 verification",
+        "Use metadata-only batches and fetch one legacy blob at a time, with a checked maximum blob size",
+        "Skip already-expired meal photos while preserving historical meal records",
+        "Implement seven-day read denial, pending/orphan reconciliation and leased deletion workers",
+        "Return expiry metadata and implement the client expiry/cache guard needed for the mandatory retention policy",
+        "Update twenty-one-day constants, fallbacks, translations and prior-policy test expectations",
+        "Keep bulk production legacy purge behind explicit approval"
+      ],
+      "validation": [
+        "Younger, exactly-at and older-than-seven-day boundaries",
+        "Profile exemption and historical nutrition/adherence preservation",
+        "Shared legacy key referenced by a profile",
+        "Failed delete, provider timeout, crash/retry and concurrent cleanup",
+        "Legacy migration interruption and repeated dry-run/run",
+        "Mounted/local cache expiry and foreground/account-switch handling"
+      ]
+    },
+    {
+      "phase": 5,
+      "deliver": [
+        "PostgreSQL query plans and safe staging diagnostics",
+        "Measured aggregate/fetch-plan/streak improvements with correct historical semantics",
+        "Additive stable chronological pagination without count queries where unnecessary",
+        "Short push claim/finalize transactions with leases and provider waits outside them",
+        "Durable/retry-safe account email handling while preserving OTP and approval rules"
+      ],
+      "validation": [
+        "Compare against Phase 1 query counts and appropriate PostgreSQL measurements",
+        "Stable pagination across concurrent inserts and equal timestamps",
+        "Provider delays do not monopolize the Hikari pool",
+        "Recheck reported statistics after photo expiry"
+      ]
+    },
+    {
+      "phase": 6,
+      "deliver": [
+        "Scoped response cache tags and mutation invalidation",
+        "Granular SSE events with compatibility fallback",
+        "Bounded persistent image/state caches and safe account reconciliation",
+        "Enable direct thumbnail/full download tickets only after platform tests",
+        "Decompose oversized screens/share duplicated transport code where useful",
+        "Preserve design, optimistic writes, navigation and Safari HDR behavior"
+      ],
+      "validation": [
+        "Water logging does not refetch unchanged photos or plan templates",
+        "Grant revocation, logout and account switching purge appropriate state",
+        "Offline/read-only recovery never replays destructive writes automatically",
+        "Native and iPhone PWA authenticated and signed downloads work without sending bearer credentials to the bucket"
+      ]
+    },
+    {
+      "phase": 7,
+      "deliver": [
+        "Supported framework/dependency upgrade and full advisory scan",
+        "Bounded authentication abuse protection",
+        "Protected request/provider/job/cache/cleanup metrics and correlation IDs",
+        "Focused modular refactoring and verified dead-code/dependency cleanup"
+      ],
+      "validation": [
+        "JWT, suspension and permissions still enforce immediately",
+        "JSON decimals/dates and older client contracts survive any Jackson/framework upgrade",
+        "Member accounts cannot reach operational/sensitive endpoints",
+        "Logs and metrics contain no credentials, signed URLs or private member records"
+      ]
+    },
+    {
+      "phase": 8,
+      "deliver": [
+        "Full regression/build suite and PostgreSQL/S3 integration checks",
+        "Comparable local load measurements and staging measurements with explicit methodology",
+        "Migration rehearsal with full integrity and recovery checks",
+        "Verify current installed Android runtime/OTA constraints and iPhone PWA upgrade behavior"
+      ],
+      "validation": [
+        "All existing and changed-workflow tests pass or limitations are explicitly recorded",
+        "Do not compare local H2 latency with production PostgreSQL as a claimed optimization",
+        "Measure p50/p95/p99, request/query/byte counts, memory, CPU and cache behavior where tooling supports it",
+        "No physical-device, APK or production performance claim without actually running that check"
+      ]
+    },
+    {
+      "phase": 9,
+      "deliver": [
+        "Final deployment, credential, restore, cutover and rollback runbooks reflecting actual code",
+        "Operator checklist and concrete production approval checkpoint",
+        "Final cost assumptions and monitoring/troubleshooting instructions"
+      ],
+      "validation": [
+        "Final source write freeze includes all schedulers and external writers",
+        "Verified fresh destination restore and image retrieval before cutover",
+        "Rollback explicitly handles new post-cutover writes and S3-only images",
+        "No source or legacy byte deletion without explicit authorization"
+      ]
+    },
+    {
+      "phase": 10,
+      "deliver": [
+        "Final project explanation PDF, editable non-Markdown source if required by cleanup policy, and reproducible renderer",
+        "Accurate diagrams, actual workflows, measured results and at least forty implementation-specific interview answers"
+      ],
+      "validation": [
+        "Generated only after implementation and results are final",
+        "Render and inspect every page for clipping/layout problems",
+        "No sensitive source credentials or private member data"
+      ]
+    }
+  ],
+  "rolloutGates": [
+    {
+      "gate": "Provision",
+      "when": "Destination resources may be created now, preferably beginning in a rehearsal environment",
+      "allowed": "Create an empty PostgreSQL 17 service and private media bucket; verify region/backups",
+      "notYet": "Change the live backend database variables or import into an existing database"
+    },
+    {
+      "gate": "Prepare",
+      "when": "Phases 3-4 implemented and verified locally",
+      "allowed": "Restore a source application backup into an isolated destination and run media migration rehearsal",
+      "notYet": "Enable destructive production legacy purge or assume rehearsal data includes later live writes"
+    },
+    {
+      "gate": "Release readiness",
+      "when": "Relevant Phases 5-8 checks pass and Phase 9 runbooks are ready",
+      "allowed": "Review actual artifacts, final reference expressions, maintenance timing and rollback checkpoint with the user",
+      "notYet": "Automatically deploy or switch production credentials"
+    },
+    {
+      "gate": "Cutover",
+      "when": "Explicit user authorization after reviewing the final checklist",
+      "allowed": "Freeze writers, final backup/restore, verify and then switch the live backend",
+      "notYet": "Delete retained Supabase data"
+    },
+    {
+      "gate": "Retire legacy",
+      "when": "Verified migration plus explicit separate production approval",
+      "allowed": "Purge only verified, eligible legacy bytes with profile/reference safeguards",
+      "notYet": "Delete unverified or rollback-required data"
+    }
+  ],
+  "verificationPolicy": {
+    "phase2Checks": "Validate JSON and cross-references, cover all twenty-four audit findings, verify unchanged migration hashes/worktree source and record read-only source/MCP results. Runtime suites from Phase 1 are not relabeled as new Phase 2 runs.",
+    "regressionFiles": "Prefer adding regression cases to existing test files so useful coverage remains. New temporary test files and fixtures are removed after each successful phase per the user's instruction; preserve pre-existing test files.",
+    "logsAndDocs": "Keep concise sanitized JSON decisions/results. Remove newly generated phase logs, test reports and Markdown working files after success. Do not remove production migration utilities or actual application code as test artifacts."
+  },
+  "remainingExternalFacts": [
+    "Railway project/environment/backend name and sfo/one-replica deployment were inspected read-only; no database or bucket exists yet. Destination regions/credentials, actual memory/CPU caps, usage and backup configuration still require provisioning/verification.",
+    "Supabase metadata confirms version, timezone, extension inventory and V1-V24 success; it does not prove every extension function/default is portable or that a restore has succeeded.",
+    "Full per-table row counts, source-to-target equality and exact production egress attribution have not been measured. Aggregate image count/size and database storage were inspected without exporting content; see the source preflight report.",
+    "Java 21, actual PostgreSQL restore, bucket integration, APK/device and production checks remain implementation/release gates."
+  ]
+}

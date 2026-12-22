@@ -24,7 +24,7 @@ export async function createMealPost(token, { imageUri, ...metadata }) {
   if (post?.imageUrl) {
     const origin = API_URL.replace(/\/api\/?$/, '');
     const uri = post.imageUrl.startsWith('/api/') ? `${origin}${post.imageUrl}` : post.imageUrl;
-    await primeProtectedImageCache(uri, `Bearer ${token}`, imageUri);
+    await primeProtectedImageCache(uri, `Bearer ${token}`, imageUri, post.imageExpiresAt);
   }
   return post;
 }

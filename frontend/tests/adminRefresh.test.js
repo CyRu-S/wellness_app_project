@@ -117,3 +117,33 @@ test('approving a member updates local home and member totals without a second G
   assert.equal(app.store.getState().admin.members[0].status, 'ACTIVE');
   assert.equal(app.store.getState().admin.summary.pendingApprovals, 0);
 });
+
+test('water live events refresh dashboard and leaderboard while meal photos and plan reads remain untouched', async () => {
+  const actions = [], paths = [];
+  let focus, changed;
+  const dependencies = {
+    react: { useCallback: (fn) => fn, useRef: (current) => ({ current }), useState: (value) => [value, () => {}] },
+    'react-native': { AppState: { currentState: 'active' } }, '../utils/appAlert': {},
+    '@react-navigation/native': { useRoute: () => ({ name: 'Dashboard' }), useFocusEffect: (fn) => { focus = fn; } },
+    'react-redux': { useDispatch: () => (action) => { actions.push(action.type); return {}; }, useSelector: (fn) => fn({ auth: { token: 'jwt' } }) },
+    '../services/api/client': { refreshPageResponses: (entries) => paths.push(...entries) },
+    '../services/api/liveUpdates': { subscribeLiveUpdates: (_, fn) => { changed = fn; return () => {}; } },
+    '../store/slices/dashboardSlice': { refreshDashboard: () => ({ type: 'dashboard' }) },
+    '../store/slices/mealSlice': { loadMeals: () => ({ type: 'meals' }) },
+    '../store/slices/planSlice': { loadPlan: () => ({ type: 'plan' }) },
+    '../store/slices/leaderboardSlice': { loadLeaderboard: () => ({ type: 'leaderboard' }) },
+  };
+  for (const name of ['admin', 'activity', 'profile', 'notification', 'memberAccess', 'adminMemberJournal']) dependencies[`../store/slices/${name}Slice`] = {};
+  loadModule('../src/hooks/usePageRefresh.js', dependencies).default();
+  const cleanup = focus();
+  await new Promise((resolve) => setImmediate(resolve));
+  actions.length = 0; paths.length = 0;
+  changed(['today', 'directory', 'shared', 'journal', 'attention', 'leaderboard']);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(actions, ['dashboard', 'leaderboard']);
+  assert.deepEqual(paths, ['/dashboard', '/leaderboard']);
+  changed(['notifications']);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(actions.length, 2);
+  cleanup();
+});

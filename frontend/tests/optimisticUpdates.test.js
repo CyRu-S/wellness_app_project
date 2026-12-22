@@ -304,6 +304,28 @@ test('shared nudge synchronization removes completed items and clears revoked me
   assert.equal(store.getState().memberAccess.sharedTodayError.status, 404);
 });
 
+test('revocation between shared today and journal reads clears all previously loaded details', async () => {
+  for (const status of [401, 403, 404]) {
+    const memberAccess = loadModule('../src/store/slices/memberAccessSlice.js', {
+      '@reduxjs/toolkit': toolkit,
+      '../../services/api/memberAccessApi': {
+        getSharedMemberToday: async () => ({ member: { id: 2 } }),
+        getSharedMemberJournal: async () => { throw Object.assign(new Error('Access revoked'), { status }); },
+      },
+    });
+    const initial = memberAccess.default(undefined, { type: 'init' });
+    const store = setup({ memberAccess }, { memberAccess: { ...initial,
+      sharedToday: { member: { id: 2 } }, sharedJournal: { member: { id: 2 }, history: [{ private: true }] },
+      todayByMemberId: { 2: { member: { id: 2 } } },
+    } });
+    const result = await store.dispatch(memberAccess.loadSharedMemberToday(2));
+    assert.equal(result.meta.requestStatus, 'rejected');
+    assert.equal(store.getState().memberAccess.sharedToday, null);
+    assert.equal(store.getState().memberAccess.sharedJournal, null);
+    assert.equal(store.getState().memberAccess.todayByMemberId[2], undefined);
+  }
+});
+
 test('an older admin journal read cannot undo a confirmed water goal change', async () => {
   const read = deferred();
   const adminMemberJournal = loadModule('../src/store/slices/adminMemberJournalSlice.js', {
@@ -316,4 +338,29 @@ test('an older admin journal read cannot undo a confirmed water goal change', as
   await store.dispatch(adminMemberJournal.saveAdminMemberWaterGoal({ memberId: 1, waterGoalMl: 3000 }));
   read.resolve({ member: { waterGoalMl: 2000 } }); await polling;
   assert.equal(store.getState().adminMemberJournal.byMemberId[1].member.waterGoalMl, 3000);
+});
+
+test('journal pagination merges a split day and ignores an earlier member response', async () => {
+  let state;
+  const read = deferred();
+  const { default: history } = loadModule('../src/hooks/useJournalHistory.js', {
+    react: { useState: () => [state, (update) => { state = typeof update === 'function' ? update(state) : update; }] },
+    '../services/api/client': { request: async (route, options) => {
+      assert.ok(route.includes('beforeId=3'));
+      assert.equal(options.cachePolicy, 'network-only');
+      return read.promise;
+    } },
+  }, { URLSearchParams });
+  const date = '2026-12-17';
+  const journal = { history: [{ date, posts: [{ postId: 3 }] }],
+    historyNextCursor: { postedAt: '2026-12-17T03:00:00Z', id: 3 } };
+  const other = { history: [{ date, posts: [{ postId: 10 }] }] };
+  const pending = history(journal, '/members/1', 'token-a').loadMore();
+  assert.deepEqual(history(other, '/members/2', 'token-b').days[0].posts, [{ postId: 10 }]);
+  read.resolve({ items: [{ date, postId: 3 }, { date, postId: 2 }], nextCursor: null });
+  await pending;
+  assert.deepEqual(history(other, '/members/2', 'token-b').days[0].posts, [{ postId: 10 }]);
+  const result = history(journal, '/members/1', 'token-a');
+  assert.deepEqual(Array.from(result.days[0].posts, ({ postId }) => postId), [3, 2]);
+  assert.equal(result.hasMore, false);
 });

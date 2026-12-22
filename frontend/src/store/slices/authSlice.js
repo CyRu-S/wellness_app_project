@@ -18,9 +18,9 @@ export const validateRestoredSession = createAsyncThunk('auth/validateRestoredSe
   try {
     const profile = await getProfile(token, 'network-only');
     if (String(profile.id) !== String(user.id) || profile.role !== user.role) throw Object.assign(new Error('Session changed'), { status: 401 });
-    return { name: profile.name, profileImageUrl: profile.profileImageUrl, phone: profile.phone, clubName: profile.clubName };
+    return { token, name: profile.name, profileImageUrl: profile.profileImageUrl, phone: profile.phone, clubName: profile.clubName };
   } catch (error) {
-    if (error.status === 401 || error.status === 403) await dispatch(expireSession());
+    if ((error.status === 401 || error.status === 403) && getState().auth.token === token) await dispatch(expireSession());
     return null;
   }
 });
@@ -30,6 +30,8 @@ export const expireSession = createAsyncThunk('auth/expireSession', async (_, { 
   dispatch(signOut());
 });
 export const signIn = createAsyncThunk('auth/signIn', async (credentials) => {
+  await cancelPersistedState();
+  await clearCachedResponses();
   await clearProtectedImageCache();
   const response = await login(credentials);
   await writeSession(response);
@@ -69,7 +71,7 @@ const slice = createSlice({
       }
     })
     .addCase(restoreSession.rejected, (state) => { state.bootstrapped = true; })
-    .addCase(validateRestoredSession.fulfilled, (state, action) => { if (state.user && action.payload) Object.assign(state.user, action.payload); })
+    .addCase(validateRestoredSession.fulfilled, (state, action) => { if (state.user && action.payload?.token === state.token) { const profile = { ...action.payload }; delete profile.token; Object.assign(state.user, profile); } })
     .addCase('profile/saveDetails/fulfilled', (state, action) => { if (state.user) Object.assign(state.user, { name: action.payload.name, phone: action.payload.phone, clubName: action.payload.clubName }); })
     .addCase('profile/savePhoto/fulfilled', (state, action) => { if (state.user) state.user.profileImageUrl = action.payload.profileImageUrl; })
     .addMatcher((a) => [signIn.pending.type, register.pending.type].includes(a.type), (state) => { state.status = 'loading'; state.error = null; })
