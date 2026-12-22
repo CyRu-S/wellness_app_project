@@ -1,6 +1,6 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import com.wellnessapp.dto.plan.SaveMealPlanRequest;
 import com.wellnessapp.entity.*;
 import com.wellnessapp.exception.BadRequestException;
@@ -9,7 +9,7 @@ import com.wellnessapp.security.JwtTokenProvider;
 import com.wellnessapp.service.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -163,9 +163,9 @@ class PersistentWorkflowIntegrationTests {
         mvc.perform(multipart("/api/auth/register").file(metadata).file(new MockMultipartFile("image", "profile.png", "image/png", png)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.token").isEmpty());
         var user = users.findByEmailIgnoreCase("photo@example.com").orElseThrow();
-        mvc.perform(get("/api/admin/users/{id}/profile-photo", user.getId()).header("Authorization", admin())).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(get("/api/admin/users/{id}/profile-photo", user.getId()).header("Authorization", admin())).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
         user.setEmailVerifiedAt(Instant.now()); user.setStatus(User.Status.ACTIVE); users.saveAndFlush(user);
-        mvc.perform(get("/api/profile/photo").header("Authorization", token(user))).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(get("/api/profile/photo").header("Authorization", token(user))).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
         mvc.perform(get("/api/profile/photo")).andExpect(status().isUnauthorized());
     }
 
@@ -552,7 +552,7 @@ class PersistentWorkflowIntegrationTests {
                 .filter(value -> value.path("memberId").asLong() == owner.getId()).findFirst().orElseThrow();
         String url = row.path("profileImageUrl").asText();
         assertThat(url).startsWith("/api/leaderboard/members/" + owner.getId() + "/photo?v=");
-        mvc.perform(get(url).header("Authorization", token(viewer))).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(get(url).header("Authorization", token(viewer))).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
         mvc.perform(get(url).header("Authorization", admin())).andExpect(status().isOk());
         mvc.perform(get(url)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/users/{id}/profile-photo", owner.getId()).header("Authorization", token(viewer)))
@@ -561,7 +561,7 @@ class PersistentWorkflowIntegrationTests {
         mvc.perform(get(url).header("Authorization", token(viewer))).andExpect(status().isNotFound());
     }
 
-    private int leaderboardScore(com.fasterxml.jackson.databind.JsonNode rows, Long memberId) {
+    private int leaderboardScore(tools.jackson.databind.JsonNode rows, Long memberId) {
         return java.util.stream.StreamSupport.stream(rows.spliterator(), false)
                 .filter(row -> row.path("memberId").asLong() == memberId).findFirst().orElseThrow().path("score").asInt();
     }
@@ -571,7 +571,7 @@ class PersistentWorkflowIntegrationTests {
                 .calories(BigDecimal.valueOf(meal.getCalories())).proteinGrams(BigDecimal.valueOf(meal.getProteinGrams()))
                 .carbsGrams(BigDecimal.ZERO).fatGrams(BigDecimal.ZERO).postedAt(postedAt)
                 .mediaKey(requestId + ".png").mediaOriginalName("meal.png").mediaContentType("image/png")
-                .mediaSize(png.length).clientRequestId(requestId).build();
+                .mediaSize((long)png.length).clientRequestId(requestId).build();
     }
 
     @Test void attentionAndRemindersOnlyComeFromAssignedOverdueMeals() throws Exception {

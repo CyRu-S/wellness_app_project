@@ -30,7 +30,7 @@ public class AdminAccountConfig {
             }
             users.save(User.builder().fullName("Mr_Care Administrator").email(adminEmail.trim().toLowerCase())
                     .passwordHash(encoder.encode(initialPassword)).role(User.Role.ADMIN).status(User.Status.ACTIVE).build());
-            log.info("Created the initial administrator account for {}", adminEmail);
+            log.info("Created the initial administrator account");
         };
     }
 }

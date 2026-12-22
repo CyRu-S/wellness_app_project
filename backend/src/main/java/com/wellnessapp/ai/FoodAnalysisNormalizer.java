@@ -1,6 +1,6 @@
 package com.wellnessapp.ai;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.wellnessapp.dto.meal.MealAnalysisResponse;
 import com.wellnessapp.dto.meal.MealAnalysisResponse.FoodItem;
 import org.springframework.web.server.ResponseStatusException;

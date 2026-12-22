@@ -1,13 +1,13 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.User;
 import com.wellnessapp.repository.MealRepository;
 import com.wellnessapp.repository.UserRepository;
 import com.wellnessapp.security.JwtTokenProvider;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -108,7 +108,7 @@ class MemberAccessApiIntegrationTests {
                 "metadata", "", MediaType.TEXT_PLAIN_VALUE, metadata);
         MockMultipartFile imagePart = new MockMultipartFile(
                 "image", "meal.png", MediaType.IMAGE_PNG_VALUE,
-                new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1});
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII="));
 
         mvc.perform(multipart("/api/meal-posts")
                         .file(metadataPart)
@@ -139,7 +139,7 @@ class MemberAccessApiIntegrationTests {
                 .andExpect(jsonPath("$.member.name").value("Aarav Mehta"))
                 .andExpect(jsonPath("$.member.bmi").isNumber())
                 .andExpect(jsonPath("$.today.member.id").value(aarav.getId()))
-                .andExpect(jsonPath("$.retentionDays").value(21));
+                .andExpect(jsonPath("$.retentionDays").value(7));
     }
 
     @Test
@@ -149,7 +149,7 @@ class MemberAccessApiIntegrationTests {
         String adminToken = token("admin@mr-care.app", "ROLE_ADMIN");
         MockMultipartFile image = new MockMultipartFile(
                 "image", "avatar.png", MediaType.IMAGE_PNG_VALUE,
-                new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1});
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII="));
 
         mvc.perform(multipart("/api/profile/photo")
                         .file(image)
@@ -161,12 +161,12 @@ class MemberAccessApiIntegrationTests {
         mvc.perform(get("/api/profile/photo")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG));
 
         mvc.perform(get("/api/admin/users/{memberId}/profile-photo", aarav.getId())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG));
 
         mvc.perform(get("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken))

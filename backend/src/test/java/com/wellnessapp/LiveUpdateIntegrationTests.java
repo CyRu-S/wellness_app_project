@@ -15,11 +15,12 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "app.demo.seed-enabled=false", "spring.datasource.url=jdbc:h2:mem:live-stream;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE"})
+        "app.demo.seed-enabled=false", "server.shutdown=immediate", "spring.datasource.url=jdbc:h2:mem:live-stream;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE"})
 class LiveUpdateIntegrationTests {
     @LocalServerPort int port;
     @Autowired UserRepository users;
     @Autowired JwtTokenProvider tokens;
+    @Autowired com.wellnessapp.service.LiveUpdateService updates;
 
     @Test void authenticatedClientsBothReceiveCommittedChangesOverRealHttpStreams() throws Exception {
         var first = member("stream-one@example.com");
@@ -39,8 +40,32 @@ class LiveUpdateIntegrationTests {
                 var posted = client.send(authorized(first, "/api/water").header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString("{\"amountMl\":250}")).build(), HttpResponse.BodyHandlers.discarding());
                 assertThat(posted.statusCode()).isEqualTo(201);
-                assertThat(frame(executor, reader1)).contains("event:changed").doesNotContain("example.com");
-                assertThat(frame(executor, reader2)).contains("event:changed").doesNotContain("example.com");
+                assertThat(frame(executor, reader1)).contains("event:changed", "\"tags\"", "\"today\"", "\"leaderboard\"")
+                        .doesNotContain("example.com", "\"history\"", "\"plan\"");
+                assertThat(frame(executor, reader2)).contains("event:changed", "\"tags\"", "\"today\"")
+                        .doesNotContain("example.com", "\"history\"", "\"plan\"");
+            }
+        }
+    }
+
+    @Test void coalescedDomainsSurviveAnInterveningTargetedNotification() throws Exception {
+        var account = member("stream-coalescing@example.com");
+        try (var client = HttpClient.newHttpClient(); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var stream = client.send(authorized(account, "/api/live/updates").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (var reader = new BufferedReader(new InputStreamReader(stream.body()))) {
+                assertThat(frame(executor, reader)).contains("event:ready");
+                updates.changed(java.util.Set.of("today"));
+                updates.changed(java.util.Set.of("activity"));
+                updates.changedAfterCommit(account.getEmail());
+                var notification = frame(executor, reader);
+                assertThat(notification).contains("\"notifications\"");
+                var coalesced = frame(executor, reader);
+                assertThat(coalesced).contains("\"today\"", "\"activity\"");
+                assertThat(coalesced).isNotEqualTo(notification);
+                var mapper = new tools.jackson.databind.ObjectMapper();
+                long firstRevision = mapper.readTree(notification.substring(notification.indexOf("data:") + 5)).path("revision").asLong();
+                long secondRevision = mapper.readTree(coalesced.substring(coalesced.indexOf("data:") + 5)).path("revision").asLong();
+                assertThat(secondRevision).isGreaterThan(firstRevision);
             }
         }
     }

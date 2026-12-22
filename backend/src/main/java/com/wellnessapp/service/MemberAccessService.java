@@ -22,6 +22,7 @@ public class MemberAccessService {
     private static final int DEFAULT_WATER_GOAL_ML = 2000;
     private static final int DAILY_ACTIVITY_GOAL_MINUTES = 30;
     private static final int DAILY_ACTIVITY_GOAL_SECONDS = DAILY_ACTIVITY_GOAL_MINUTES * 60;
+    private final com.wellnessapp.media.MealImagePolicy imagePolicy;
     private final UserRepository users;
     private final MemberAccessGrantRepository grants;
     private final MealRepository meals;
@@ -326,13 +327,13 @@ public class MemberAccessService {
         return new SharedMemberTodayResponse.MealEntry(
                 meal.getId(), post == null ? null : post.getId(), meal.getType(), meal.getName(), meal.getMealTime(),
                 post == null ? null : post.getPostedAt(), completed,
-                post == null ? null : imageUrl(post.getId()), nutrition);
+                post == null ? null : imagePolicy.imageUrl(post), nutrition, post == null ? null : imagePolicy.expiresAt(post), post != null && imagePolicy.available(post));
     }
 
     private SharedMemberTodayResponse.MealEntry standaloneMealEntry(MealPost post) {
         return new SharedMemberTodayResponse.MealEntry(
                 null, post.getId(), post.getMealType(), post.getMealName(), null, post.getPostedAt(), true,
-                imageUrl(post.getId()), nutrition(post));
+                imagePolicy.imageUrl(post), nutrition(post), imagePolicy.expiresAt(post), imagePolicy.available(post));
     }
 
     private SharedMemberTodayResponse.Nutrition nutrition(MealPost post) {
@@ -390,5 +391,4 @@ public class MemberAccessService {
         return users.findByEmailIgnoreCase(email).orElseThrow(() -> new NotFoundException(message));
     }
 
-    private String imageUrl(Long postId) { return "/api/meal-posts/" + postId + "/image"; }
 }

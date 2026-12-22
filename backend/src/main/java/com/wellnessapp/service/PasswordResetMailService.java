@@ -100,7 +100,7 @@ public class PasswordResetMailService {
             mailSender.send(message);
             log.info("Account email accepted by the configured SMTP server");
         } catch (MailException exception) {
-            log.error("Account email could not be delivered through the configured SMTP server", exception);
+            log.warn("Account email was rejected by SMTP: {}", exception.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "The account email could not be sent. Check the backend mail provider configuration.");
         }

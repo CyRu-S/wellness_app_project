@@ -23,4 +23,6 @@ public class PushDelivery {
     @Column(name = "queued_at") private Instant queuedAt;
     @Column(name = "last_attempt_at") private Instant lastAttemptAt;
     @Column(name = "accepted_at") private Instant acceptedAt;
+    @Column(name = "claim_token") private java.util.UUID claimToken;
+    @Column(name = "lease_until") private Instant leaseUntil;
 }

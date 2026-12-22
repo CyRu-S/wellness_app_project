@@ -29,7 +29,20 @@ class LiveUpdateTests {
         verifyNoInteractions(updates);
         response.setStatus(201);
         handler.postHandle(new MockHttpServletRequest("POST", "/api/meal-posts"), response, new Object(), null);
-        verify(updates).changed();
+        verify(updates).changed(argThat(tags -> tags.containsAll(Set.of("today", "meals", "history", "plan"))));
+        clearInvocations(updates);
+        handler.postHandle(new MockHttpServletRequest("POST", "/api/water"), response, new Object(), null);
+        verify(updates).changed(argThat(tags -> tags.containsAll(Set.of("today", "leaderboard", "shared"))
+                && !tags.contains("plan") && !tags.contains("history")));
+    }
+
+    @Test void loginBudgetIsCaseInsensitiveAndIndependentOfRecovery() {
+        var limit = new com.wellnessapp.security.AuthThrottle();
+        for (int i = 0; i < 12; i++) limit.check("login", "member@example.test");
+        assertThatThrownBy(() -> limit.check("login", " Member@example.test "))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("429");
+        limit.check("forgot", "member@example.test");
+        limit.check("login", "other@example.test");
     }
 
     @Test void streamsHaveBoundedPerAccountConnectionsAndReleaseThemOnShutdown() {

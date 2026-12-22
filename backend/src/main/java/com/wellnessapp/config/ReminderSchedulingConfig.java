@@ -11,6 +11,9 @@ public class ReminderSchedulingConfig {
     @Bean public ThreadPoolTaskScheduler taskScheduler() { return scheduler("maintenance-", 1); }
     @Bean public ThreadPoolTaskScheduler reminderTaskScheduler() { return scheduler("reminder-", 1); }
     @Bean public ThreadPoolTaskScheduler pushTaskScheduler() { return scheduler("push-", 2); }
+    @Bean
+    @ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")
+    public ThreadPoolTaskScheduler accountEmailTaskScheduler() { return scheduler("account-email-", 1); }
 
     private ThreadPoolTaskScheduler scheduler(String prefix, int size) {
         var scheduler = new ThreadPoolTaskScheduler();

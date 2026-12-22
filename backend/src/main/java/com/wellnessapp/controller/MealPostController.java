@@ -1,9 +1,10 @@
 package com.wellnessapp.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.dto.mealpost.CreateMealPostRequest;
 import com.wellnessapp.dto.mealpost.MealPostResponse;
+import com.wellnessapp.dto.mealpost.MealHistoryPage;
 import com.wellnessapp.exception.BadRequestException;
 import com.wellnessapp.service.MealPostService;
 import jakarta.validation.ConstraintViolation;
@@ -25,6 +26,19 @@ public class MealPostController {
     private final Validator validator;
     @GetMapping java.util.List<MealPostResponse> history(Authentication authentication) { return mealPosts.history(authentication.getName()); }
 
+    @GetMapping("/timeline")
+    java.util.List<MealPostResponse> timeline(Authentication authentication) {
+        return mealPosts.timeline(authentication.getName());
+    }
+
+    @GetMapping("/history")
+    MealHistoryPage<MealPostResponse> historyPage(Authentication authentication,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) java.time.Instant before,
+            @RequestParam(required = false) Long beforeId) {
+        return mealPosts.historyPage(authentication.getName(), limit, before, beforeId);
+    }
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     MealPostResponse create(
@@ -32,6 +46,12 @@ public class MealPostController {
             @RequestPart("metadata") String metadata,
             @RequestPart("image") MultipartFile image) {
         return mealPosts.create(authentication.getName(), metadata(metadata), image);
+    }
+
+    @RequestMapping(value = "/{postId}/image", method = RequestMethod.HEAD)
+    ResponseEntity<Void> checkImageAccess(Authentication authentication, @PathVariable Long postId) {
+        mealPosts.checkImageAccess(authentication.getName(), postId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).build();
     }
 
     @GetMapping("/{postId}/image")
@@ -64,7 +84,7 @@ public class MealPostController {
                 throw new BadRequestException("Invalid meal metadata: " + message);
             }
             return request;
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new BadRequestException("Meal metadata must be valid JSON");
         }
     }

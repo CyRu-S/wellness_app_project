@@ -15,7 +15,10 @@ import java.util.*;
 @RestController @RequestMapping("/api/admin/performance") @RequiredArgsConstructor
 public class AdminPerformanceController {
     private final DataSource dataSource;
+    private final org.springframework.jdbc.core.JdbcTemplate database;
+    private final com.wellnessapp.service.OperationMetrics operations;
     private final CacheManager cacheManager;
+    private final com.wellnessapp.service.MediaStorageService media;
     private final com.wellnessapp.service.RuntimeMemoryMetrics runtimeMemory;
 
     @GetMapping
@@ -42,6 +45,13 @@ public class AdminPerformanceController {
             }
         }
         result.put("caches", caches);
+        result.put("photoCache", media.photoCacheStats());
+        result.put("operations", operations.snapshot());
+        result.put("media", database.queryForMap("""
+                SELECT COALESCE(SUM(byte_size + COALESCE(thumbnail_size, 0)), 0) AS tracked_object_bytes,
+                       (SELECT COUNT(*) FROM media_deletion_tasks WHERE status IN ('PENDING','CLAIMED')) AS outstanding_deletions
+                FROM media_assets WHERE backend='S3' AND state <> 'DELETED'
+                """));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
     }
 }

@@ -6,8 +6,11 @@ import java.time.LocalDate;
 import java.time.Instant;
 
 @Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor
+@org.hibernate.annotations.DynamicUpdate
 @Entity @Table(name = "user_profiles")
 public class UserProfile {
+    @Column(name = "photo_asset_id") private java.util.UUID photoAssetId;
+    @Column(name = "legacy_photo_media_key") private String legacyPhotoMediaKey;
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @OneToOne(optional = false) @JoinColumn(name = "user_id", unique = true) private User user;
     @Column(length = 500) private String goal;

@@ -22,7 +22,7 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties="app.media.legacy-purge-enabled=true")
 @Transactional
 class AdminMemberJournalIntegrationTests {
     @Autowired AdminMemberJournalService journals;
@@ -32,10 +32,11 @@ class AdminMemberJournalIntegrationTests {
     @Autowired UserRepository users;
     @Autowired MediaStorageService media;
     @Autowired Clock clock;
+    @Autowired com.wellnessapp.service.MediaCleanupService cleanup;
     @Autowired ZoneId applicationZoneId;
 
     @Test
-    void returnsProfileTodayAndOnlyThePreviousTwentyOneDaysGroupedByDate() {
+    void returnsOlderNutritionHistoryAndHidesExpiredPhotos() {
         User member = user("user@mr-care.app");
         LocalDate today = LocalDate.now(clock.withZone(applicationZoneId));
         MealPost yesterday = post(member, today.minusDays(1).atTime(8, 15).atZone(applicationZoneId).toInstant(), "journal-yesterday", true);
@@ -47,10 +48,31 @@ class AdminMemberJournalIntegrationTests {
         assertThat(journal.member().heightCm()).isEqualTo(175);
         assertThat(journal.member().bmi()).isEqualTo(23.7);
         assertThat(journal.today().member().id()).isEqualTo(member.getId());
-        assertThat(journal.retentionDays()).isEqualTo(21);
-        assertThat(journal.history()).hasSize(1);
+        assertThat(journal.retentionDays()).isEqualTo(7);
+        assertThat(journal.history()).hasSize(2);
+        assertThat(journal.history().getLast().posts().getFirst().imageUrl()).isNull();
+        assertThat(journal.history().getLast().posts().getFirst().nutrition().calories()).isEqualByComparingTo("410");
         assertThat(journal.history().getFirst().date()).isEqualTo(today.minusDays(1));
         assertThat(journal.history().getFirst().posts()).extracting(item -> item.postId()).containsExactly(yesterday.getId());
+    }
+
+    @Test
+    void journalPageUsesStableTiesAndKeepsOlderNutritionVisible() {
+        User member = user("user@mr-care.app");
+        Instant old = clock.instant().minus(Duration.ofDays(9)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        var first = post(member, old, "old-first", true);
+        var second = post(member, old, "old-second", true);
+        var journal = journals.get(member.getId(), 1);
+        var cursor = journal.historyNextCursor();
+        assertThat(cursor.id()).isEqualTo(second.getId());
+        assertThat(journal.history().getFirst().posts().getFirst().date()).isEqualTo(old.atZone(applicationZoneId).toLocalDate());
+        var oldest = journals.historyPage(member.getId(), 1, cursor.postedAt(), cursor.id());
+        assertThat(oldest.nextCursor()).isNull();
+        assertThat(oldest.items()).singleElement().satisfies(item -> {
+            assertThat(item.postId()).isEqualTo(first.getId());
+            assertThat(item.imageAvailable()).isFalse();
+            assertThat(item.nutrition().calories()).isEqualByComparingTo("410");
+        });
     }
 
     @Test
@@ -80,17 +102,20 @@ class AdminMemberJournalIntegrationTests {
     }
 
     @Test
-    void retentionDeletesExpiredRecordsAndMediaButKeepsTheBoundaryDay() {
+    void retentionDeletesOnlyExpiredPhotosAndPreservesMealNutrition() {
         User member = user("kavya.menon@example.com");
         LocalDate today = LocalDate.now(clock.withZone(applicationZoneId));
         MealPost expired = post(member, today.minusDays(22).atTime(12, 0).atZone(applicationZoneId).toInstant(), "retention-expired", true);
-        MealPost boundary = post(member, today.minusDays(21).atTime(0, 0).atZone(applicationZoneId).toInstant(), "retention-boundary", true);
+        MealPost boundary = post(member, today.minusDays(6).atTime(0, 0).atZone(applicationZoneId).toInstant(), "retention-boundary", true);
         String expiredMediaKey = expired.getMediaKey();
 
         assertThat(retention.removeExpiredPosts()).isGreaterThanOrEqualTo(1);
-        assertThat(posts.findById(expired.getId())).isEmpty();
+        assertThat(posts.findById(expired.getId())).isPresent();
+        assertThat(posts.findById(expired.getId()).orElseThrow().getMediaKey()).isNull();
+        assertThat(posts.findById(expired.getId()).orElseThrow().getCalories()).isNotNull();
         assertThat(posts.findById(boundary.getId())).isPresent();
-        assertThatThrownBy(() -> media.load(expiredMediaKey)).isInstanceOf(NotFoundException.class);
+        assertThat(posts.findById(expired.getId()).orElseThrow().getLegacyMediaKey()).isEqualTo(expiredMediaKey);
+        assertThat(journals.get(member.getId()).history().stream().flatMap(day -> day.posts().stream()).filter(post -> post.postId().equals(expired.getId())).findFirst().orElseThrow().imageAvailable()).isFalse();
     }
 
     @Test
@@ -102,10 +127,12 @@ class AdminMemberJournalIntegrationTests {
                 .calories(BigDecimal.valueOf(420)).proteinGrams(BigDecimal.valueOf(25)).carbsGrams(BigDecimal.valueOf(48)).fatGrams(BigDecimal.valueOf(13))
                 .postedAt(today.minusDays(23).atTime(19, 0).atZone(applicationZoneId).toInstant())
                 .mediaKey("missing-media-file.png").mediaOriginalName("missing.png")
-                .mediaContentType("image/png").mediaSize(9).clientRequestId("missing-media-retention").build());
+                .mediaContentType("image/png").mediaSize(9L).clientRequestId("missing-media-retention").build());
 
         assertThatCode(() -> retention.removeExpiredPosts()).doesNotThrowAnyException();
-        assertThat(posts.findById(expired.getId())).isEmpty();
+        assertThat(posts.findById(expired.getId())).isPresent();
+        assertThat(posts.findById(expired.getId()).orElseThrow().getMediaKey()).isNull();
+        assertThat(posts.findById(expired.getId()).orElseThrow().getCalories()).isNotNull();
     }
 
     private MealPost post(User user, Instant postedAt, String requestId, boolean storedMedia) {
@@ -116,7 +143,7 @@ class AdminMemberJournalIntegrationTests {
         if (storedMedia) {
             var stored = media.store(new MockMultipartFile(
                     "image", requestId + ".png", "image/png",
-                    new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1}));
+                    java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=")));
             mediaKey = stored.key();
             originalName = stored.originalName();
             contentType = stored.contentType();

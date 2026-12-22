@@ -14,5 +14,10 @@ public record MealPostResponse(
         BigDecimal fatGrams,
         Instant postedAt,
         String imageUrl,
-        String clientRequestId
+        String clientRequestId,
+        String imageVersion,
+        String imageContentType,
+        Long imageSize,
+        Instant imageExpiresAt,
+        boolean imageAvailable
 ) {}

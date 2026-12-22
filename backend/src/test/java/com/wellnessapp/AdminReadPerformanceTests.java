@@ -7,7 +7,7 @@ import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,5 +90,29 @@ class AdminReadPerformanceTests {
         });
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
         assertThat(statistics.getEntityLoadCount()).as("scalar reports must not fill the persistence context").isZero();
+    }
+
+    @Test void streaksCountOnlyTheLatestConsecutiveConsumedDaysWithoutLoadingEntities() {
+        member(0);
+        member(1);
+        var first = users.findByEmailIgnoreCase("performance-0@example.com").orElseThrow();
+        var second = users.findByEmailIgnoreCase("performance-1@example.com").orElseThrow();
+        LocalDate today = LocalDate.of(2026, 12, 18);
+        for (int days : new int[]{0, 0, 1, 2, 4, -1}) completedMeal(first, today.minusDays(days));
+        for (int days : new int[]{1, 2, 4}) completedMeal(second, today.minusDays(days));
+        entityManager.flush();
+        entityManager.clear();
+        var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        assertThat(meals.currentStreaks(java.util.List.of(first.getId(), second.getId()), today, today.minusDays(1)))
+                .extracting(MealRepository.Streak::getLength).containsExactly(3, 2);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(statistics.getEntityLoadCount()).isZero();
+    }
+
+    private void completedMeal(User member, LocalDate date) {
+        meals.save(Meal.builder().user(member).type("Breakfast").name("Oats").mealDate(date)
+                .mealTime(LocalTime.of(8, 0)).calories(300).proteinGrams(12).consumed(true).build());
     }
 }

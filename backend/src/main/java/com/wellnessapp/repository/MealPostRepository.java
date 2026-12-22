@@ -35,4 +35,18 @@ public interface MealPostRepository extends JpaRepository<MealPost, Long> {
     List<MealPost> findByPostedAtLessThan(Instant cutoff);
     List<MealPost> findTop100ByPostedAtLessThanOrderByIdAsc(Instant cutoff);
     List<MealPost> findByUserId(Long userId);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    List<MealPost> findTop100ByPostedAtLessThanEqualAndMediaKeyIsNotNullOrderByIdAsc(Instant cutoff);
+    List<MealPost> findByUserIdAndPostedAtLessThanOrderByPostedAtDesc(Long userId, Instant end);
+    @org.springframework.data.jpa.repository.Query("""
+            select p from MealPost p where p.user.id = :userId and p.postedAt < :end
+            order by p.postedAt desc, p.id desc
+            """)
+    List<MealPost> firstHistoryPage(Long userId, Instant end, org.springframework.data.domain.Pageable page);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select p from MealPost p where p.user.id = :userId and (p.postedAt, p.id) < (:before, :beforeId)
+            order by p.postedAt desc, p.id desc
+            """)
+    List<MealPost> nextHistoryPage(Long userId, Instant before, Long beforeId, org.springframework.data.domain.Pageable page);
 }

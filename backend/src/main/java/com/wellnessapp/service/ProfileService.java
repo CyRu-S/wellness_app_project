@@ -24,6 +24,7 @@ import java.time.Instant;
     private final HealthProfileHistoryRepository history;
     private final MealPostRepository mealPosts;
     private final Clock clock;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     public ProfileResponse get(String email) {
         User user = user(email);
@@ -50,29 +51,37 @@ import java.time.Instant;
         return response(user, profile);
     }
 
-    @Transactional
     public ProfileResponse updatePhoto(String email, MultipartFile image) {
-        User user = user(email);
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        transaction.executeWithoutResult(status -> {
+            if (user(email).getStatus() != User.Status.ACTIVE) throw new ConflictException("Only active members can update a profile photo");
+        });
+        var stored = mediaStorage.store(image);
+        try { return transaction.execute(status -> updateStoredPhoto(email, stored)); }
+        catch (RuntimeException error) {
+            transaction.executeWithoutResult(status -> mediaStorage.deleteQuietly(stored.key()));
+            throw error;
+        }
+    }
+    private ProfileResponse updateStoredPhoto(String email, MediaStorageService.StoredMedia stored) {
+        User user = users.findForUpdateByEmailIgnoreCase(email).orElseThrow(() -> new NotFoundException("Profile not found"));
         if (user.getStatus() != User.Status.ACTIVE) {
             throw new ConflictException("Only active members can update a profile photo");
         }
         UserProfile profile = profiles.findByUserId(user.getId())
                 .orElseGet(() -> UserProfile.builder().user(user).build());
         String previousKey = profile.getPhotoMediaKey();
-        MediaStorageService.StoredMedia stored = mediaStorage.store(image);
-        try {
-            profile.setPhotoMediaKey(stored.key());
-            profile.setPhotoOriginalName(stored.originalName());
-            profile.setPhotoContentType(stored.contentType());
-            profile.setPhotoSize(stored.size());
-            profile = profiles.saveAndFlush(profile);
-            ProfileResponse response = response(user, profile);
-            if (previousKey != null && !previousKey.equals(stored.key())) mediaStorage.deleteQuietly(previousKey);
-            return response;
-        } catch (RuntimeException exception) {
-            mediaStorage.deleteQuietly(stored.key());
-            throw exception;
-        }
+        var assetId = mediaStorage.attach(stored.key(), user.getId(), "PROFILE", clock.instant());
+        profile.setPhotoAssetId(assetId);
+        profile.setPhotoMediaKey(stored.key());
+        profile.setPhotoOriginalName(stored.originalName());
+        profile.setPhotoContentType(stored.contentType());
+        profile.setPhotoSize(stored.size());
+        profile = profiles.saveAndFlush(profile);
+        ProfileResponse response = response(user, profile);
+        if (previousKey != null && !previousKey.equals(stored.key())) mediaStorage.deleteQuietly(previousKey);
+        return response;
+
     }
 
     @Transactional(readOnly = true)
@@ -158,12 +167,15 @@ import java.time.Instant;
 
     private void deleteUser(User user) {
         Long userId = user.getId();
-        profiles.findByUserId(user.getId()).map(UserProfile::getPhotoMediaKey).ifPresent(mediaStorage::deleteQuietly);
-        mealPosts.findByUserId(user.getId()).stream().map(MealPost::getMediaKey).forEach(mediaStorage::deleteQuietly);
+        users.lockById(userId).orElseThrow(() -> new NotFoundException("Member not found"));
+        var keys = new java.util.ArrayList<String>();
+        profiles.findByUserId(userId).map(UserProfile::getPhotoMediaKey).ifPresent(keys::add);
+        mealPosts.findByUserId(userId).stream().map(MealPost::getMediaKey).filter(java.util.Objects::nonNull).forEach(keys::add);
         // A bulk delete lets the database cascade account-owned rows and clears
         // the persistence context so loaded profile/post entities cannot retain
         // references to the deleted account during transaction completion.
         users.deleteAccountById(userId);
+        keys.stream().distinct().forEach(mediaStorage::deleteQuietly);
     }
 
     private void recordHistory(User user, UserProfile profile) {

@@ -2,6 +2,7 @@ package com.wellnessapp.service;
 
 import com.wellnessapp.dto.access.SharedMemberTodayResponse;
 import com.wellnessapp.dto.admin.AdminMemberJournalResponse;
+import com.wellnessapp.dto.mealpost.MealHistoryPage;
 import com.wellnessapp.dto.admin.UpdateMemberWaterGoalRequest;
 import com.wellnessapp.entity.MealPost;
 import com.wellnessapp.entity.User;
@@ -24,7 +25,8 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class AdminMemberJournalService {
-    public static final int RETENTION_DAYS = 21;
+    private final com.wellnessapp.media.MediaProperties mediaSettings;
+    private final com.wellnessapp.media.MealImagePolicy imagePolicy;
 
     private final UserRepository users;
     private final UserProfileRepository profiles;
@@ -36,23 +38,26 @@ public class AdminMemberJournalService {
     private final WeeklyAdherenceService adherence;
 
     @Transactional
-    public AdminMemberJournalResponse get(Long memberId) {
+    public AdminMemberJournalResponse get(Long memberId) { return get(memberId, null); }
+
+    @Transactional
+    public AdminMemberJournalResponse get(Long memberId, Integer historyLimit) {
         User member = users.findById(memberId)
                 .filter(user -> user.getRole() == User.Role.USER)
                 .orElseThrow(() -> new NotFoundException("Member not found"));
         UserProfile profile = profiles.findByUserId(memberId).orElse(null);
 
         LocalDate today = LocalDate.now(clock.withZone(applicationZoneId));
-        Instant historyStart = today.minusDays(RETENTION_DAYS).atStartOfDay(applicationZoneId).toInstant();
         Instant todayStart = today.atStartOfDay(applicationZoneId).toInstant();
-        List<MealPost> posts = mealPosts
-                .findByUserIdAndPostedAtGreaterThanEqualAndPostedAtLessThanOrderByPostedAtDesc(
-                        memberId, historyStart, todayStart);
+        var historyPage = historyLimit == null
+                ? new MealHistoryPage<>(
+                        mealPosts.findByUserIdAndPostedAtLessThanOrderByPostedAtDesc(memberId, todayStart)
+                                .stream().map(this::historyPost).toList(), null)
+                : MealPostService.page(mealPosts, memberId, todayStart, historyLimit, null, null, this::historyPost);
 
         Map<LocalDate, List<AdminMemberJournalResponse.HistoryPost>> byDate = new LinkedHashMap<>();
-        for (MealPost post : posts) {
-            LocalDate date = post.getPostedAt().atZone(applicationZoneId).toLocalDate();
-            byDate.computeIfAbsent(date, ignored -> new ArrayList<>()).add(historyPost(post));
+        for (var post : historyPage.items()) {
+            byDate.computeIfAbsent(post.date(), ignored -> new ArrayList<>()).add(post);
         }
         List<AdminMemberJournalResponse.HistoryDay> history = byDate.entrySet().stream()
                 .map(entry -> new AdminMemberJournalResponse.HistoryDay(entry.getKey(), List.copyOf(entry.getValue())))
@@ -67,17 +72,18 @@ public class AdminMemberJournalService {
                                 entry.getId(), entry.getRecordedAt(), entry.getHeightCm(), entry.getWeightKg(),
                                 entry.getAge(), entry.getBodyFatPercent(), entry.getDietaryPreferences()))
                         .toList(),
-                RETENTION_DAYS);
+                mediaSettings.getRetentionDays(), historyPage.nextCursor());
     }
 
     @Transactional
-    public AdminMemberJournalResponse getShared(String viewerEmail, Long memberId) {
-        User viewer = users.findByEmailIgnoreCase(viewerEmail)
-                .orElseThrow(() -> new NotFoundException("Shared member not found"));
-        if (!memberAccess.canReadMember(viewer, memberId)) {
-            throw new NotFoundException("Shared member not found");
-        }
-        return get(memberId);
+    public AdminMemberJournalResponse getShared(String email, Long memberId) {
+        return getShared(email, memberId, null);
+    }
+
+    @Transactional
+    public AdminMemberJournalResponse getShared(String email, Long memberId, Integer historyLimit) {
+        requireSharedAccess(email, memberId);
+        return get(memberId, historyLimit);
     }
 
     @Transactional
@@ -94,6 +100,27 @@ public class AdminMemberJournalService {
         profile = profiles.save(profile);
         adherence.captureToday(memberId);
         return member(member, profile);
+    }
+
+    @Transactional(readOnly = true)
+    public MealHistoryPage<AdminMemberJournalResponse.HistoryPost> historyPage(
+            Long memberId, int limit, Instant before, Long beforeId) {
+        users.findById(memberId).filter(user -> user.getRole() == User.Role.USER)
+                .orElseThrow(() -> new NotFoundException("Member not found"));
+        Instant today = LocalDate.now(clock.withZone(applicationZoneId)).atStartOfDay(applicationZoneId).toInstant();
+        return MealPostService.page(mealPosts, memberId, today, limit, before, beforeId, this::historyPost);
+    }
+
+    @Transactional(readOnly = true)
+    public MealHistoryPage<AdminMemberJournalResponse.HistoryPost> sharedHistoryPage(
+            String email, Long memberId, int limit, Instant before, Long beforeId) {
+        requireSharedAccess(email, memberId);
+        return historyPage(memberId, limit, before, beforeId);
+    }
+
+    private void requireSharedAccess(String email, Long memberId) {
+        var viewer = users.findByEmailIgnoreCase(email).orElseThrow(() -> new NotFoundException("Shared member not found"));
+        if (!memberAccess.canReadMember(viewer, memberId)) throw new NotFoundException("Shared member not found");
     }
 
     private AdminMemberJournalResponse.Member member(User user, UserProfile profile) {
@@ -124,8 +151,9 @@ public class AdminMemberJournalService {
     private AdminMemberJournalResponse.HistoryPost historyPost(MealPost post) {
         return new AdminMemberJournalResponse.HistoryPost(
                 post.getId(), post.getMealType(), post.getMealName(), post.getPostedAt(),
-                "/api/meal-posts/" + post.getId() + "/image",
+                post.getPostedAt().atZone(applicationZoneId).toLocalDate(),
+                imagePolicy.imageUrl(post),
                 new SharedMemberTodayResponse.Nutrition(
-                        post.getCalories(), post.getProteinGrams(), post.getCarbsGrams(), post.getFatGrams()));
+                        post.getCalories(), post.getProteinGrams(), post.getCarbsGrams(), post.getFatGrams()), imagePolicy.expiresAt(post), imagePolicy.available(post));
     }
 }

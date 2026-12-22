@@ -66,7 +66,7 @@ class WeeklyAdherenceIntegrationTests {
         posts.saveAndFlush(MealPost.builder().user(user).plannedMeal(meal).mealType(meal.getType()).mealName(meal.getName())
                 .calories(BigDecimal.valueOf(meal.getCalories())).proteinGrams(BigDecimal.valueOf(meal.getProteinGrams()))
                 .carbsGrams(BigDecimal.ZERO).fatGrams(BigDecimal.ZERO).postedAt(clock.instant()).mediaKey("completion-post-" + user.getId())
-                .mediaContentType("image/png").mediaSize(1).clientRequestId("completion-post-" + user.getId()).build());
+                .mediaContentType("image/png").mediaSize(1L).clientRequestId("completion-post-" + user.getId()).build());
     }
     Long habitId(User user, String title) { return plans.today(user.getEmail()).items().stream().filter(item -> item.title().equals(title)).findFirst().orElseThrow().id(); }
 

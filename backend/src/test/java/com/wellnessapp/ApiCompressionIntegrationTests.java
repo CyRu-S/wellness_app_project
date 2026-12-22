@@ -1,6 +1,6 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.User;
 import com.wellnessapp.repository.UserRepository;
 import com.wellnessapp.security.JwtTokenProvider;

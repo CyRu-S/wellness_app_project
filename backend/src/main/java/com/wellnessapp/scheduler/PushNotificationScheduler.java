@@ -17,6 +17,6 @@ public class PushNotificationScheduler {
     public void deliverExpo() { if (expoEnabled) worker.sendExpoPending(); }
     @Scheduled(fixedDelayString = "${app.push.poll-ms:5000}", scheduler = "pushTaskScheduler")
     public void deliverWeb() { if (webEnabled) worker.sendWebPending(); }
-    @Scheduled(fixedDelayString = "${app.push.receipt-poll-ms:60000}", scheduler = "taskScheduler")
+    @Scheduled(fixedDelayString = "${app.push.receipt-poll-ms:60000}", scheduler = "pushTaskScheduler")
     public void receipts() { if (expoEnabled) worker.checkReceipts(); }
 }

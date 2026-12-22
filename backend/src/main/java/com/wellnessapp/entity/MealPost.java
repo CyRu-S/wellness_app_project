@@ -13,6 +13,8 @@ import java.math.BigDecimal;
         @UniqueConstraint(name = "uq_meal_post_planned_meal", columnNames = {"planned_meal_id"})
 })
 public class MealPost {
+    @Column(name = "media_asset_id") private java.util.UUID mediaAssetId;
+    @Column(name = "legacy_media_key") private String legacyMediaKey;
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
@@ -33,9 +35,9 @@ public class MealPost {
     @Column(name = "carbs_grams", nullable = false, precision = 12, scale = 4) private BigDecimal carbsGrams;
     @Column(name = "fat_grams", nullable = false, precision = 12, scale = 4) private BigDecimal fatGrams;
     @Column(name = "posted_at", nullable = false) private Instant postedAt;
-    @Column(name = "media_key", nullable = false, unique = true) private String mediaKey;
+    @Column(name = "media_key", unique = true) private String mediaKey;
     @Column(name = "media_original_name") private String mediaOriginalName;
-    @Column(name = "media_content_type", nullable = false, length = 80) private String mediaContentType;
-    @Column(name = "media_size", nullable = false) private long mediaSize;
+    @Column(name = "media_content_type", length = 80) private String mediaContentType;
+    @Column(name = "media_size") private Long mediaSize;
     @Column(name = "client_request_id", nullable = false, length = 100) private String clientRequestId;
 }

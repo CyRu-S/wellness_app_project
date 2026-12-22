@@ -7,7 +7,6 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Small invalidation signals only; account data still uses authorized REST reads. */
@@ -26,7 +25,9 @@ public class LiveUpdateService {
     private record Client(String account, SseEmitter emitter) {}
     private final Map<UUID, Client> clients = new ConcurrentHashMap<>();
     private final AtomicLong revision = new AtomicLong(System.currentTimeMillis());
-    private final AtomicBoolean pending = new AtomicBoolean();
+    public record Change(long revision, Set<String> tags) {}
+    private final Set<String> pendingTags = new HashSet<>();
+    private boolean pending;
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(task -> {
         var thread = new Thread(task, "live-updates"); thread.setDaemon(true); return thread;
     });
@@ -53,23 +54,36 @@ public class LiveUpdateService {
     }
 
     public void changed() {
+        changed(Set.of("*"));
+    }
+
+    public void changed(Set<String> tags) {
         invalidateReadCaches();
         revision.incrementAndGet();
         if (clients.isEmpty()) return;
-        if (pending.compareAndSet(false, true)) executor.schedule(() -> {
-            pending.set(false);
-            var event = SseEmitter.event().name("changed").data(Long.toString(revision.get()));
-            clients.forEach((id, client) -> send(id, client, event));
-        }, 1500, TimeUnit.MILLISECONDS);
+        synchronized (pendingTags) {
+            pendingTags.addAll(tags);
+            if (pending) return;
+            pending = true;
+            executor.schedule(() -> {
+                Change change;
+                synchronized (pendingTags) {
+                    change = new Change(revision.incrementAndGet(), Set.copyOf(pendingTags));
+                    pendingTags.clear();
+                    pending = false;
+                }
+                clients.forEach((id, client) -> send(id, client,
+                        SseEmitter.event().name("changed").data(change)));
+            }, 1500, TimeUnit.MILLISECONDS);
+        }
     }
 
     public void changedAfterCommit(String account) {
         Runnable signal = () -> {
-            invalidateReadCaches();
             long next = revision.incrementAndGet();
             clients.forEach((id, client) -> {
                 if (client.account().equalsIgnoreCase(account)) send(id, client,
-                        SseEmitter.event().name("changed").data(Long.toString(next)));
+                        SseEmitter.event().name("changed").data(new Change(next, Set.of("notifications"))));
             });
         };
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -91,7 +105,12 @@ public class LiveUpdateService {
 
     private void send(UUID id, Client client, SseEmitter.SseEventBuilder event) {
         try { client.emitter().send(event); }
-        catch (Exception error) { clients.remove(id); client.emitter().complete(); }
+        catch (Exception error) {
+            clients.remove(id);
+            // A disconnected servlet may already have completed its async context.
+            // Its cleanup must allow broadcasts to reach the remaining clients.
+            try { client.emitter().complete(); } catch (RuntimeException ignored) { }
+        }
     }
 
     @PreDestroy public void close() {

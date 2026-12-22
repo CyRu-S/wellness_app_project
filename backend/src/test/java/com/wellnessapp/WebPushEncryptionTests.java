@@ -1,6 +1,6 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.PushDevice;
 import com.wellnessapp.service.WebPushClient;
 import org.junit.jupiter.api.Test;

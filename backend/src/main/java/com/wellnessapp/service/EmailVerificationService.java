@@ -10,7 +10,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
+import java.util.UUID;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 
 @Service @RequiredArgsConstructor
@@ -22,32 +24,39 @@ public class EmailVerificationService {
     private final PasswordEncoder encoder;
     private final PasswordResetMailService mail;
     private final WorkflowNotificationService notices;
-    private final SecureRandom random = new SecureRandom();
+    private final AccountEmailOutbox outbox;
+    private final PlatformTransactionManager transactions;
     @Value("${app.email-verification.otp-expiration-minutes:10}") private long expirationMinutes;
     @Value("${app.email-verification.resend-cooldown-seconds:60}") private long resendCooldownSeconds;
     @Value("${app.email-verification.max-attempts:5}") private int maxAttempts;
 
     public void ensureConfigured() { mail.ensureConfigured(); }
 
-    @Transactional
-    public void sendInitial(User user) {
-        mail.ensureConfigured();
-        sendCode(user, Instant.now());
+    UUID queueInitial(User user) {
+        return queueCode(user, Instant.now());
     }
 
-    @Transactional
+    void deliver(UUID job) {
+        if (job != null) outbox.deliver(job);
+    }
+
     public MessageResponse resend(ForgotPasswordRequest request) {
         mail.ensureConfigured();
+        UUID job = new TransactionTemplate(transactions).execute(status -> queueResend(request));
+        deliver(job);
+        return new MessageResponse(REQUEST_MESSAGE);
+    }
+
+    private UUID queueResend(ForgotPasswordRequest request) {
         var user = users.findForUpdateByEmailIgnoreCase(request.email().trim());
         if (user.isEmpty() || user.get().getRole() != User.Role.USER || user.get().getEmailVerifiedAt() != null
-                || user.get().getStatus() != User.Status.PENDING) return new MessageResponse(REQUEST_MESSAGE);
+                || user.get().getStatus() != User.Status.PENDING) return null;
         Instant now = Instant.now();
         var active = codes.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.get().getId());
         if (active.isPresent() && active.get().getCreatedAt() != null
-                && active.get().getCreatedAt().isAfter(now.minusSeconds(resendCooldownSeconds))) return new MessageResponse(REQUEST_MESSAGE);
+                && active.get().getCreatedAt().isAfter(now.minusSeconds(resendCooldownSeconds))) return null;
         active.ifPresent(code -> code.setConsumedAt(now));
-        sendCode(user.get(), now);
-        return new MessageResponse(REQUEST_MESSAGE);
+        return queueCode(user.get(), now);
     }
 
     @Transactional(noRollbackFor = BadRequestException.class)
@@ -75,10 +84,11 @@ public class EmailVerificationService {
         return new MessageResponse("Email verified. Your account is now awaiting admin approval.");
     }
 
-    private void sendCode(User user, Instant now) {
-        String otp = String.format("%06d", random.nextInt(1_000_000));
-        codes.save(EmailVerificationOtp.builder().user(user).codeHash(encoder.encode(otp))
+    private UUID queueCode(User user, Instant now) {
+        UUID job = UUID.randomUUID();
+        var code = codes.save(EmailVerificationOtp.builder().user(user).codeHash(encoder.encode(outbox.codeFor(job)))
                 .expiresAt(now.plusSeconds(expirationMinutes * 60)).build());
-        mail.sendVerificationOtp(user.getEmail(), user.getFullName(), otp, expirationMinutes);
+        outbox.enqueue(job, code.getId(), null);
+        return job;
     }
 }

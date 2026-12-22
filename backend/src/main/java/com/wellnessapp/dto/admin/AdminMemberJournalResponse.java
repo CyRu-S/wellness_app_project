@@ -11,7 +11,8 @@ public record AdminMemberJournalResponse(
         SharedMemberTodayResponse today,
         List<HistoryDay> history,
         List<HealthReport> healthReports,
-        int retentionDays
+        int retentionDays,
+        com.wellnessapp.dto.mealpost.MealHistoryPage.Cursor historyNextCursor
 ) {
     public record Member(
             Long id,
@@ -47,7 +48,10 @@ public record AdminMemberJournalResponse(
             String type,
             String name,
             Instant postedAt,
+            LocalDate date,
             String imageUrl,
-            SharedMemberTodayResponse.Nutrition nutrition
+            SharedMemberTodayResponse.Nutrition nutrition,
+            Instant imageExpiresAt,
+            boolean imageAvailable
     ) {}
 }

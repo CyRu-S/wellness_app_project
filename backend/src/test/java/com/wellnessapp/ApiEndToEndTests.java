@@ -1,7 +1,7 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.*;
 import com.wellnessapp.repository.*;
 import com.wellnessapp.service.*;
@@ -31,12 +31,36 @@ import static org.mockito.Mockito.*;
         "spring.datasource.username=sa", "spring.datasource.password=", "spring.datasource.driver-class-name=org.h2.Driver",
         "app.admin.initial-password=test-admin-password"})
 class ApiEndToEndTests {
+    @org.springframework.test.context.DynamicPropertySource
+    static void isolatedPostgres(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        if ("local".equals(System.getenv("PHASE5_API_PG_TEST"))) {
+            registry.add("spring.datasource.url", () -> "jdbc:postgresql://127.0.0.1:55439/" + System.getenv().getOrDefault("PHASE5_PG_DATABASE", "phase5_http"));
+            registry.add("spring.datasource.username", () -> "phase5_owner");
+            registry.add("spring.datasource.password", () -> "");
+            registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+            registry.add("app.media.storage-backend", () -> "filesystem");
+            registry.add("app.media.directory", () -> java.nio.file.Path.of("../.codex-work/phase5/http-media").toAbsolutePath().normalize().toString());
+        } else if ("local".equals(System.getenv("PHASE3_API_PG_TEST"))) {
+            registry.add("spring.datasource.url", () -> "jdbc:postgresql://127.0.0.1:55439/phase3_http");
+            registry.add("spring.datasource.username", () -> "phase3_owner");
+            registry.add("spring.datasource.password", () -> "");
+            registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+            registry.add("app.media.storage-backend", () -> "filesystem");
+            registry.add("app.media.directory", () -> java.nio.file.Path.of("../.codex-work/phase3/http-media").toAbsolutePath().normalize().toString());
+        }
+    }
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired NotificationRepository notifications;
     @Autowired ProductRepository products;
     @Autowired ReminderService reminders;
+    @Autowired AccountEmailOutbox outbox;
+    @Autowired PushDeliveryWorker pushWorker;
+    @Autowired PushQueueService pushQueue;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate database;
+    @MockitoBean ExpoPushClient expo;
+
     @MockitoBean Clock clock;
     @MockitoBean PasswordResetMailService mail;
     private final Map<String, String> verification = new ConcurrentHashMap<>();
@@ -65,12 +89,20 @@ class ApiEndToEndTests {
         bytes.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"image\"; filename=\"meal.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         bytes.write(PNG);
         bytes.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        var response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + path))
+        var response = photoRequest(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + path))
                 .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + token)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .method(method, HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build());
         assertThat(response.statusCode()).as("%s %s: %s", method, path, response.body()).isEqualTo(expected);
         return json.readTree(response.body());
+    }
+
+    private HttpResponse<String> photoRequest(HttpRequest request) throws Exception {
+        for (int attempt=0;;attempt++) {
+            var response=client.send(request,HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode()!=429 || attempt>=10) return response;
+            Thread.sleep(50);
+        }
     }
 
     private String login(String email, String password) throws Exception {
@@ -102,6 +134,7 @@ class ApiEndToEndTests {
                             "email", "admin@mr-care.app", "password", "test-admin-password"))))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertThat(login.statusCode()).isEqualTo(200);
+            assertThat(login.headers().firstValue("X-Request-Id").orElseThrow()).matches("[0-9a-f-]{36}");
             assertThat(login.headers().firstValue("Access-Control-Allow-Origin")).contains(origin);
             assertThat(json.readTree(login.body()).path("token").asText()).isNotBlank();
             var authenticated = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/profile"))
@@ -111,6 +144,12 @@ class ApiEndToEndTests {
             assertThat(authenticated.statusCode()).isEqualTo(200);
             assertThat(authenticated.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
                     .containsIgnoringCase("authorization");
+            var mediaCheck = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/meal-posts/1/image"))
+                    .header("Origin", origin).header("Access-Control-Request-Method", "HEAD")
+                    .header("Access-Control-Request-Headers", "authorization")
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
+            assertThat(mediaCheck.statusCode()).isEqualTo(200);
+            assertThat(mediaCheck.headers().firstValue("Access-Control-Allow-Methods").orElseThrow()).contains("HEAD");
         }
         for (String origin : List.of("https://unrelated.vercel.app", "https://wellnessappproject-frontend.vercel.app.attacker.example")) {
             var blocked = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/login"))
@@ -194,6 +233,9 @@ class ApiEndToEndTests {
         assertThat(schedule.size()).isEqualTo(1);
         call("POST", "/water", Map.of("amountMl", 250), member, 201);
         call("POST", "/activities", Map.of("activity", "Walk", "durationSeconds", 120, "distanceKm", 0.2), member, 201);
+        call("GET", "/admin/performance", null, member, 403);
+        var metrics = call("GET", "/admin/performance", null, admin, 200).path("operations");
+        assertThat(metrics.toString()).contains("http./api/auth/login").doesNotContain("@", member, admin);
         call("GET", "/activities", null, member, 200);
         var post = Map.of("plannedMealId", schedule.get(0).path("id").asLong(), "mealType", "Breakfast", "mealName", "Manual oats",
                 "calories", 410.5, "proteinGrams", 20.25, "carbsGrams", 55.5, "fatGrams", 10.0, "clientRequestId", "http-e2e-meal");
@@ -213,8 +255,21 @@ class ApiEndToEndTests {
         for (var imagePath : List.of("/profile/photo", "/meal-posts/" + posted.path("id").asLong() + "/image")) {
             var response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + imagePath))
                     .header("Authorization", "Bearer " + member).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
-            assertThat(response.statusCode()).isEqualTo(200); assertThat(response.body()).isEqualTo(PNG);
+            assertThat(response.statusCode()).isEqualTo(200); assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.body()))).isNotNull();
+            assertThat(response.headers().firstValue("content-type")).contains("image/jpeg");
+            var head = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api" + imagePath))
+                    .header("Authorization", "Bearer " + member).method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertThat(head.statusCode()).isEqualTo(200);
+            assertThat(head.body()).isEmpty();
+            assertThat(head.headers().firstValue("cache-control").orElse("")).contains("no-store");
         }
+        var photoUri = URI.create("http://localhost:" + port + "/api/meal-posts/" + posted.path("id").asLong() + "/image");
+        var probe = HttpRequest.newBuilder(photoUri).header("Authorization", "Bearer " + viewer)
+                .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
+        assertThat(client.send(probe, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        call("PUT", "/admin/member-access/" + viewerId, Map.of("memberIds", List.of()), admin, 200);
+        assertThat(client.send(probe, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(404);
+        call("PUT", "/admin/member-access/" + viewerId, Map.of("memberIds", List.of(memberId)), admin, 200);
         call("PATCH", "/profile", Map.of("name", "Updated Member", "dietaryPreferences", "Vegetarian"), member, 200);
         assertThat(call("GET", "/profile", null, member, 200).path("name").asText()).isEqualTo("Updated Member");
         call("PATCH", "/profile/body-metrics", Map.of("heightCm", 174, "weightKg", 71.5, "age", 28, "bodyFatPercent", 19.2), member, 200);
@@ -248,11 +303,96 @@ class ApiEndToEndTests {
         assertThat(call("GET", "/notifications", null, member, 200).findValues("read")).allMatch(JsonNode::asBoolean);
         var device = Map.of("token", "ExpoPushToken[qa_device]", "registrationId", UUID.randomUUID().toString());
         call("PUT", "/notifications/devices", device, member, 204);
+        var pushEvent = notifications.saveAndFlush(NotificationEvent.builder().user(users.findById(memberId).orElseThrow())
+                .title("Fixture").body("Fixture").scheduledAt(clock.instant()).build());
+        pushQueue.enqueue(pushEvent, PushDelivery.Kind.TEST, clock.instant().plusSeconds(600));
+        // Device registration catches up earlier inbox events. Isolate this event's lease.
+        database.update("update push_deliveries set status = 'CANCELLED' where notification_id <> ? "
+                + "and device_id in (select id from push_devices where registration_id = ?)",
+                pushEvent.getId(), device.get("registrationId"));
+        UUID abandonedClaim = UUID.randomUUID();
+        database.update("update push_deliveries set claim_token = ?, lease_until = ? where notification_id = ?",
+                abandonedClaim, clock.instant().minusSeconds(1).atOffset(ZoneOffset.UTC), pushEvent.getId());
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var entered = new java.util.concurrent.CountDownLatch(1);
+            var release = new java.util.concurrent.CountDownLatch(1);
+            when(expo.send(anyList())).thenAnswer(invocation -> {
+                assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+                entered.countDown();
+                assertThat(release.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                return json.readTree("[{\"status\":\"ok\",\"id\":\"fixture-ticket\"}]");
+            });
+            var active = executor.submit(pushWorker::sendExpoPending);
+            try {
+                assertThat(entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                executor.submit(pushWorker::sendExpoPending).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(database.queryForObject("select claim_token from push_deliveries where notification_id = ?",
+                        UUID.class, pushEvent.getId())).isNotNull().isNotEqualTo(abandonedClaim);
+            } finally { release.countDown(); }
+            active.get(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        verify(expo, times(1)).send(anyList());
+        assertThat(database.queryForObject("select status from push_deliveries where notification_id = ?",
+                String.class, pushEvent.getId())).isEqualTo("RECEIPT");
+        database.update("update push_deliveries set next_attempt_at = ? where notification_id = ?",
+                clock.instant().atOffset(ZoneOffset.UTC), pushEvent.getId());
+        when(expo.receipts(List.of("fixture-ticket"))).thenAnswer(invocation -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return json.readTree("{\"fixture-ticket\":{\"status\":\"ok\"}}");
+        });
+        pushWorker.checkReceipts();
+        assertThat(database.queryForObject("select status from push_deliveries where notification_id = ?",
+                String.class, pushEvent.getId())).isEqualTo("DELIVERED");
         call("POST", "/notifications/devices/unregister", device, member, 204);
         call("GET", "/notifications/web/config", null, member, 200);
         call("PUT", "/admin/member-access/" + viewerId, Map.of("memberIds", List.of()), admin, 200);
         call("GET", "/shared-members/" + memberId + "/today", null, viewer, 404);
+        // Concurrent requests must retain one committed meal result and a readable winning profile photo.
+        var concurrentMetadata=Map.of("mealType","Outside food","mealName","Concurrent snack","calories",120,
+                "proteinGrams",5,"carbsGrams",12,"fatGrams",5,"clientRequestId","concurrent-http-request");
+        try (var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first=executor.submit(() -> upload("POST","/meal-posts",member,concurrentMetadata,201));
+            var second=executor.submit(() -> upload("POST","/meal-posts",member,concurrentMetadata,201));
+            assertThat(first.get().path("id").asLong()).isEqualTo(second.get().path("id").asLong());
+            var firstPhoto=executor.submit(() -> upload("PUT","/profile/photo",member,null,200));
+            var secondPhoto=executor.submit(() -> upload("PUT","/profile/photo",member,null,200));
+            assertThat(firstPhoto.get().path("profileImageUrl").asText()).isNotBlank();
+            assertThat(secondPhoto.get().path("profileImageUrl").asText()).isNotBlank();
+        }
+        var winningPhoto=client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/profile/photo"))
+                .header("Authorization","Bearer "+member).GET().build(),HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(winningPhoto.statusCode()).isEqualTo(200);
+        assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(winningPhoto.body()))).isNotNull();
+        var firstPage = call("GET", "/meal-posts/history?limit=1", null, member, 200);
+        var cursor = firstPage.path("nextCursor");
+        assertThat(cursor.path("id").asLong()).isEqualTo(firstPage.path("items").get(0).path("id").asLong());
+        var added = new HashMap<String, Object>(concurrentMetadata);
+        added.put("clientRequestId", "insert-after-first-page");
+        var newPost = upload("POST", "/meal-posts", member, added, 201);
+        var secondPage = call("GET", "/meal-posts/history?limit=1&before=" + cursor.path("postedAt").asText()
+                + "&beforeId=" + cursor.path("id").asLong(), null, member, 200);
+        assertThat(secondPage.path("items").get(0).path("id").asLong()).isEqualTo(posted.path("id").asLong())
+                .isNotEqualTo(newPost.path("id").asLong());
+        assertThat(secondPage.path("nextCursor").isNull()).isTrue();
+        assertThat(call("GET", "/meal-posts/timeline", null, member, 200).size()).isEqualTo(3);
+
+        var emailAttempts = new ArrayList<String>();
+        doAnswer(invocation -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(database.queryForObject("select count(*) from account_email_outbox where reset_otp_id is not null",
+                    Integer.class)).isEqualTo(1);
+            String code = invocation.getArgument(2);
+            emailAttempts.add(code);
+            if (emailAttempts.size() == 1) throw new IllegalStateException("Synthetic provider failure");
+            reset.put(invocation.getArgument(0), code);
+            return null;
+        }).when(mail).sendOtp(anyString(), anyString(), anyString(), anyLong());
         call("POST", "/auth/forgot-password", Map.of("email", "e2e-member@example.com"), null, 200);
+        database.update("update account_email_outbox set next_attempt_at = ? where reset_otp_id is not null",
+                Instant.now().minusSeconds(5).atOffset(ZoneOffset.UTC));
+        assertThat(outbox.deliver(null)).isTrue();
+        assertThat(emailAttempts).hasSize(2).containsOnly(emailAttempts.getFirst());
+        assertThat(database.queryForObject("select count(*) from account_email_outbox", Integer.class)).isZero();
         call("POST", "/auth/reset-password", Map.of("email", "e2e-member@example.com", "otp", reset.get("e2e-member@example.com"),
                 "newPassword", "ChangedPass123!"), null, 200);
         call("GET", "/profile", null, member, 401);

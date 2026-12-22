@@ -45,7 +45,7 @@ public class ReminderService {
                 // Release this member's lock before processing the next member.
                 transaction.executeWithoutResult(status -> refreshMember(user.getId()));
             } catch (RuntimeException error) {
-                log.warn("Reminder refresh failed for member {}: {}", user.getId(), error.getClass().getSimpleName());
+                log.warn("Reminder refresh failed: {}", error.getClass().getSimpleName());
             }
         }
         transaction.executeWithoutResult(status -> resolveCompletedMeals());

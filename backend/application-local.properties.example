@@ -22,3 +22,15 @@ app.admin.initial-password=USE_A_UNIQUE_PASSWORD_WITH_AT_LEAST_12_CHARACTERS
 # placeholder with your key, or leave it and set the backend GEMINI_API_KEY environment variable.
 app.gemini.api-key=${GEMINI_API_KEY:}
 app.gemini.model=gemini-3.1-flash-lite
+
+# Local filesystem uploads need no bucket credentials. Keep existing Supabase DB settings.
+app.media.storage-backend=filesystem
+app.media.directory=./media
+# For Supabase Storage after a bucket has been explicitly provisioned and verified:
+# app.media.storage-backend=s3
+# app.media.s3-endpoint=https://vqxibibjliqpzxxwlnuo.storage.supabase.co/storage/v1/s3
+# app.media.s3-region=YOUR_SIGNING_REGION
+# app.media.s3-bucket=media
+# app.media.s3-access-key-id=${S3_ACCESS_KEY_ID:}
+# app.media.s3-secret-access-key=${S3_SECRET_ACCESS_KEY:}
+# app.media.s3-path-style=true

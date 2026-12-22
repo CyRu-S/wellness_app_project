@@ -1,7 +1,7 @@
 package com.wellnessapp.service;
 
 import com.wellnessapp.entity.PushDevice;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;

@@ -30,10 +30,19 @@ public class SharedMemberController {
         return memberAccess.sharedMemberToday(authentication.getName(), memberId);
     }
 
+    @GetMapping("/{memberId}/journal/history")
+    com.wellnessapp.dto.mealpost.MealHistoryPage<com.wellnessapp.dto.admin.AdminMemberJournalResponse.HistoryPost> historyPage(
+            Authentication authentication, @PathVariable Long memberId,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) java.time.Instant before,
+            @RequestParam(required = false) Long beforeId) {
+        return journals.sharedHistoryPage(authentication.getName(), memberId, limit, before, beforeId);
+    }
+
     @GetMapping("/{memberId}/journal")
     com.wellnessapp.dto.admin.AdminMemberJournalResponse journal(
-            Authentication authentication, @PathVariable Long memberId) {
-        return journals.getShared(authentication.getName(), memberId);
+            Authentication authentication, @PathVariable Long memberId, @RequestParam(required = false) Integer historyLimit) {
+        return journals.getShared(authentication.getName(), memberId, historyLimit);
     }
 
     @GetMapping("/{memberId}/attention")

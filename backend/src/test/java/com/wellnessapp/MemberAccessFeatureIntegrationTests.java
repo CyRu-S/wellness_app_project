@@ -402,7 +402,7 @@ class MemberAccessFeatureIntegrationTests {
                 plannedMealId, "Breakfast", "Oats and fruit", new BigDecimal("410.25"), new BigDecimal("24.75"), new BigDecimal("55.50"), new BigDecimal("12.125"), "integration-test-post");
         MockMultipartFile image = new MockMultipartFile(
                 "image", "breakfast.png", "image/png",
-                new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1});
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII="));
 
         var created = mealPosts.create(aarav.getEmail(), metadata, image);
         var duplicate = mealPosts.create(aarav.getEmail(), metadata, image);
@@ -413,7 +413,7 @@ class MemberAccessFeatureIntegrationTests {
         assertThat(created.fatGrams()).isEqualByComparingTo("12.125");
         assertThat(memberAccess.adminMemberToday(aarav.getId()).meals()).anySatisfy(meal ->
                 assertThat(meal.nutrition().proteinGrams()).isEqualByComparingTo("24.75"));
-        assertThat(mealPosts.image(aarav.getEmail(), created.id()).contentType()).isEqualTo("image/png");
+        assertThat(mealPosts.image(aarav.getEmail(), created.id()).contentType()).isEqualTo("image/jpeg");
         assertThatThrownBy(() -> mealPosts.image(kavya.getEmail(), created.id())).isInstanceOf(NotFoundException.class);
 
         memberAccess.replaceAssignments("admin@mr-care.app", kavya.getId(), new ReplaceMemberAccessRequest(List.of(aarav.getId())));

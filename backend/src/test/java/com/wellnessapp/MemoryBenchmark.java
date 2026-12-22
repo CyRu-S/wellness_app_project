@@ -1,11 +1,11 @@
 package com.wellnessapp;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.*;
 import com.wellnessapp.repository.*;
 import com.wellnessapp.security.JwtTokenProvider;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,7 +41,7 @@ public class MemoryBenchmark {
             var transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
             var day = LocalDate.now(context.getBean(ZoneId.class));
             var members = new ArrayList<Member>();
-            for (int index = 0; index < 35; index++) {
+            for (int index = 0; index < Integer.getInteger("benchmark.members", 35); index++) {
                 final int memberIndex = index;
                 members.add(transaction.execute(status -> {
                     var user = users.save(User.builder().fullName("Benchmark " + memberIndex).email("memory-" + memberIndex + "@example.test")
@@ -63,7 +63,7 @@ public class MemoryBenchmark {
                     var post = posts.save(MealPost.builder().user(user).mealType("Outside food").mealName("Fruit")
                             .calories(BigDecimal.valueOf(100)).proteinGrams(BigDecimal.ONE).carbsGrams(BigDecimal.TEN).fatGrams(BigDecimal.ZERO)
                             .postedAt(Instant.now()).mediaKey(key).mediaOriginalName("fixture.jpg").mediaContentType("image/jpeg")
-                            .mediaSize(photo.length).clientRequestId(UUID.randomUUID().toString()).build());
+                            .mediaSize((long)photo.length).clientRequestId(UUID.randomUUID().toString()).build());
                     return new Member(tokens.generate(user.getEmail(), "ROLE_USER", 0L), post.getId());
                 }));
             }
@@ -78,16 +78,16 @@ public class MemoryBenchmark {
             // client buffers and worker threads are not counted as server RAM.
             var commands = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
             for (String command; (command = commands.readLine()) != null;) {
-                phase(json, command);
+                phase(json, command, context.getBean(com.wellnessapp.service.MediaStorageService.class).photoCacheStats());
                 if ("finished".equals(command)) break;
             }
             java.nio.file.Files.deleteIfExists(fixture);
         }
     }
 
-    private static void phase(ObjectMapper json, String name) throws Exception {
+    private static void phase(ObjectMapper json, String name, Map<String, Long> cache) throws Exception {
         var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        System.out.println("BENCHMARK_PHASE " + json.writeValueAsString(Map.of("phase", name, "heapUsed", heap.getUsed(),
+        System.out.println("BENCHMARK_PHASE " + json.writeValueAsString(Map.of("phase", name, "photoCache", cache, "heapUsed", heap.getUsed(),
                 "heapCommitted", heap.getCommitted(), "nonHeapUsed", ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage().getUsed(),
                 "threads", ManagementFactory.getThreadMXBean().getThreadCount(),
                 "gcTimeMs", ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(bean -> Math.max(0, bean.getCollectionTime())).sum())));

@@ -12,7 +12,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 
@@ -25,6 +25,7 @@ public class AuthService {
     private final UserProfileRepository profiles;
     private final MediaStorageService mediaStorage;
     private final EmailVerificationService emailVerification;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     public AuthResponse login(LoginRequest request) {
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
@@ -33,11 +34,26 @@ public class AuthService {
         return response(user, issueToken(user));
     }
 
-    @Transactional
     public AuthResponse register(RegisterRequest request) { return register(request, null); }
 
-    @Transactional
     public AuthResponse register(RegisterRequest request, MultipartFile image) {
+        emailVerification.ensureConfigured();
+        if (users.existsByEmailIgnoreCase(request.email().trim())) throw new ConflictException("An account already exists for this email");
+        var stored = image == null || image.isEmpty() ? null : mediaStorage.store(image);
+        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        Registration registration;
+        try { registration = transaction.execute(status -> registerStored(request, stored)); }
+        catch (RuntimeException error) {
+            if (stored != null) transaction.executeWithoutResult(status -> mediaStorage.deleteQuietly(stored.key()));
+            throw error;
+        }
+        emailVerification.deliver(registration.emailJob());
+        return registration.response();
+    }
+
+    private record Registration(AuthResponse response, UUID emailJob) {}
+
+    private Registration registerStored(RegisterRequest request, MediaStorageService.StoredMedia stored) {
         emailVerification.ensureConfigured();
         if (users.existsByEmailIgnoreCase(request.email().trim())) {
             throw new ConflictException("An account already exists for this email");
@@ -50,17 +66,16 @@ public class AuthService {
                 .status(User.Status.PENDING)
                 .build());
         createProfile(user, request.age(), request.heightCm(), request.weightKg(),
-                request.goal(), request.notes(), image);
-        emailVerification.sendInitial(user);
-        return response(user, null);
+                request.goal(), request.notes(), stored);
+        return new Registration(response(user, null), emailVerification.queueInitial(user));
     }
 
     private void createProfile(User user, Integer age, Integer heightCm, Double weightKg,
-                               String goal, String notes, MultipartFile image) {
+                               String goal, String notes, MediaStorageService.StoredMedia stored) {
         var profile = UserProfile.builder().user(user).age(age)
                 .heightCm(heightCm).weightKg(weightKg).goal(goal).dietaryPreferences(notes).build();
-        if (image != null && !image.isEmpty()) {
-            var stored = mediaStorage.store(image);
+        if (stored != null) {
+            profile.setPhotoAssetId(mediaStorage.attach(stored.key(), user.getId(), "PROFILE", java.time.Instant.now()));
             profile.setPhotoMediaKey(stored.key());
             profile.setPhotoOriginalName(stored.originalName());
             profile.setPhotoContentType(stored.contentType());

@@ -31,7 +31,9 @@ class MemoryOptimizationsTests {
             byte[] bytes = new byte[2 * 1024 * 1024];
             new Random(7).nextBytes(bytes); bytes[0] = (byte) 255; bytes[1] = (byte) 216; bytes[2] = (byte) 255;
             var storage = new MediaStorageService(database);
-            var stored = storage.store(new MockMultipartFile("image", "large.jpg", "image/jpeg", bytes));
+            database.execute("create table media_assets (id uuid, object_key varchar, backend varchar, state varchar, byte_size bigint)");
+            var stored = new MediaStorageService.StoredMedia(UUID.randomUUID() + ".jpg", "large.jpg", "image/jpeg", bytes.length);
+            database.update("insert into media_objects(media_key,content) values (?,?)",stored.key(),bytes);
             var before = temporaryFiles();
             var resource = storage.load(stored.key(), stored.size());
             assertThat(resource).isNotInstanceOf(org.springframework.core.io.ByteArrayResource.class);

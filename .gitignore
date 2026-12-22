@@ -20,3 +20,12 @@ frontend/google-services.json
 # Local inference runtime and model weights
 .local-ai/
 backend/local-ai/
+.codex-work/
+**/.web-push.env
+
+# Private local filesystem media
+/backend/media/
+/media/
+
+# Private media migration credentials
+/backend/.media-migration.env

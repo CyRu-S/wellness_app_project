@@ -1,40 +1,43 @@
 package com.wellnessapp.service;
 
-import com.wellnessapp.entity.MealPost;
 import com.wellnessapp.repository.MealPostRepository;
+import com.wellnessapp.media.MediaProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 
-@Service
-@RequiredArgsConstructor
+@Service @RequiredArgsConstructor
 public class MealPostRetentionService {
     private final MealPostRepository posts;
     private final MediaStorageService mediaStorage;
     private final Clock clock;
-    private final ZoneId applicationZoneId;
-    private final org.springframework.transaction.PlatformTransactionManager transactions;
+    private final MediaProperties settings;
+    private final PlatformTransactionManager transactions;
 
+    /** Historical method name retained for compatibility. Only image fields expire. */
     public int removeExpiredPosts() {
-        LocalDate today = LocalDate.now(clock.withZone(applicationZoneId));
-        Instant cutoff = today.minusDays(AdminMemberJournalService.RETENTION_DAYS)
-                .atStartOfDay(applicationZoneId).toInstant();
-        var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
-        int total = 0;
-        int removed;
+        if (!settings.isCleanupEnabled()) return 0;
+        Instant cutoff=clock.instant().minus(Duration.ofDays(settings.getRetentionDays()));
+        var transaction=new TransactionTemplate(transactions);
+        int total=0, removed;
         do {
-            // Each commit releases the persistence context and connection before
-            // the next batch, including after a long deployment outage.
-            removed = transaction.execute(status -> {
-                var expired = posts.findTop100ByPostedAtLessThanOrderByIdAsc(cutoff);
-                posts.deleteAll(expired);
-                posts.flush();
-                expired.forEach(post -> mediaStorage.deleteQuietly(post.getMediaKey()));
+            removed=transaction.execute(status -> {
+                var expired=posts.findTop100ByPostedAtLessThanEqualAndMediaKeyIsNotNullOrderByIdAsc(cutoff);
+                var keys = new java.util.LinkedHashSet<String>();
+                for (var post:expired) {
+                    keys.add(post.getMediaKey());
+                    if (post.getLegacyMediaKey()!=null) keys.add(post.getLegacyMediaKey());
+                    if (post.getLegacyMediaKey()==null) post.setLegacyMediaKey(post.getMediaKey());
+                    post.setMediaKey(null);post.setMediaOriginalName(null);post.setMediaContentType(null);post.setMediaSize(null);
+                }
+                posts.saveAllAndFlush(expired);
+                keys.forEach(mediaStorage::queueExpired);
                 return expired.size();
             });
-            total += removed;
-        } while (removed == 100);
+            total+=removed;
+        } while(removed==100);
         return total;
     }
 }

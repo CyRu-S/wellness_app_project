@@ -52,8 +52,10 @@ public class AdminWorkspaceService {
         for (var total : water.totalsBetween(start, end)) hydrationByUser.put((Long) total[0], ((Number) total[1]).intValue());
         Map<Long, Long> postsByUser = new HashMap<>();
         for (var total : posts.countsBetween(start, end)) postsByUser.put((Long) total[0], ((Number) total[1]).longValue());
-        Map<Long, Set<LocalDate>> datesByUser = new HashMap<>();
-        for (var pair : meals.allConsumedDates()) datesByUser.computeIfAbsent((Long) pair[0], key -> new HashSet<>()).add((LocalDate) pair[1]);
+        Map<Long, Integer> streaks = new HashMap<>();
+        for (var streak : meals.currentStreaks(active.stream().map(User::getId).toList(), date, date.minusDays(1))) {
+            streaks.putIfAbsent(streak.getMemberId(), streak.getLength());
+        }
         return active.stream().map(user -> {
             var profile = profileByUser.get(user.getId());
             var plan = memberPlans.get(user.getId());
@@ -74,7 +76,7 @@ public class AdminWorkspaceService {
             row.put("meals", postsByUser.getOrDefault(user.getId(), 0L));
             int goal = profile == null || profile.getWaterGoalMl() == null || profile.getWaterGoalMl() <= 0 ? 2000 : profile.getWaterGoalMl();
             row.put("hydration", Math.min(100, hydrationByUser.getOrDefault(user.getId(), 0) * 100 / goal));
-            row.put("streak", streak(datesByUser.getOrDefault(user.getId(), Set.of()))); presence(row, user);
+            row.put("streak", streaks.getOrDefault(user.getId(), 0)); presence(row, user);
             row.put("attentionLevel", alerts.isEmpty() ? "NONE" : "NEEDS_ATTENTION");
             row.put("attentionReason", alerts.isEmpty() ? "" : alerts.getFirst().get("title"));
             row.put("adherenceSeries", progress.series());
@@ -211,9 +213,5 @@ public class AdminWorkspaceService {
                 user.getLastSeenAt().atZone(applicationZoneId).format(DateTimeFormatter.ofPattern("d MMM, h:mm a")));
     }
     private int comparison(long current, long previous) { return previous == 0 ? 0 : (int) Math.round((current - previous) * 100.0 / previous); }
-    private int streak(Set<LocalDate> dates) {
-        var day = LocalDate.now(clock.withZone(applicationZoneId)); if (!dates.contains(day)) day = day.minusDays(1);
-        int count = 0; while (dates.contains(day)) { count++; day = day.minusDays(1); } return count;
-    }
     static String initials(String name) { return Arrays.stream(name.split("\\s+")).filter(p -> !p.isEmpty()).limit(2).map(p -> p.substring(0, 1)).reduce("", String::concat).toUpperCase(Locale.ROOT); }
 }

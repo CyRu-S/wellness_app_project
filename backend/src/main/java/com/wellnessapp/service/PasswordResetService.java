@@ -13,7 +13,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
+import java.util.UUID;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 
 @Service @RequiredArgsConstructor
@@ -25,7 +27,8 @@ public class PasswordResetService {
     private final PasswordResetOtpRepository resetOtps;
     private final PasswordEncoder encoder;
     private final PasswordResetMailService mail;
-    private final SecureRandom random = new SecureRandom();
+    private final AccountEmailOutbox outbox;
+    private final PlatformTransactionManager transactions;
 
     @Value("${app.password-reset.otp-expiration-minutes:10}")
     private long expirationMinutes;
@@ -34,33 +37,38 @@ public class PasswordResetService {
     @Value("${app.password-reset.max-attempts:5}")
     private int maxAttempts;
 
-    @Transactional
     public MessageResponse request(ForgotPasswordRequest request) {
         mail.ensureConfigured();
-        var user = users.findByEmailIgnoreCase(request.email().trim());
-        if (user.isEmpty()) return new MessageResponse(REQUEST_MESSAGE);
+        UUID job = new TransactionTemplate(transactions).execute(status -> queueReset(request));
+        if (job != null) outbox.deliver(job);
+        return new MessageResponse(REQUEST_MESSAGE);
+    }
+
+    private UUID queueReset(ForgotPasswordRequest request) {
+        var user = users.findForUpdateByEmailIgnoreCase(request.email().trim());
+        if (user.isEmpty()) return null;
 
         Instant now = Instant.now();
         var active = resetOtps.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.get().getId());
         if (active.isPresent() && active.get().getCreatedAt() != null
                 && active.get().getCreatedAt().isAfter(now.minusSeconds(resendCooldownSeconds))) {
-            return new MessageResponse(REQUEST_MESSAGE);
+            return null;
         }
         active.ifPresent(code -> code.setConsumedAt(now));
 
-        String otp = String.format("%06d", random.nextInt(1_000_000));
-        resetOtps.save(PasswordResetOtp.builder()
+        UUID job = UUID.randomUUID();
+        var code = resetOtps.save(PasswordResetOtp.builder()
                 .user(user.get())
-                .codeHash(encoder.encode(otp))
+                .codeHash(encoder.encode(outbox.codeFor(job)))
                 .expiresAt(now.plusSeconds(expirationMinutes * 60))
                 .build());
-        mail.sendOtp(user.get().getEmail(), user.get().getFullName(), otp, expirationMinutes);
-        return new MessageResponse(REQUEST_MESSAGE);
+        outbox.enqueue(job, null, code.getId());
+        return job;
     }
 
     @Transactional(noRollbackFor = BadRequestException.class)
     public MessageResponse reset(ResetPasswordRequest request) {
-        var user = users.findByEmailIgnoreCase(request.email().trim())
+        var user = users.findForUpdateByEmailIgnoreCase(request.email().trim())
                 .orElseThrow(() -> new BadRequestException(INVALID_CODE_MESSAGE));
         var code = resetOtps.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.getId())
                 .orElseThrow(() -> new BadRequestException(INVALID_CODE_MESSAGE));

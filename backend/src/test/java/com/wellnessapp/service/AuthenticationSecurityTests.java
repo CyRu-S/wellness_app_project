@@ -36,7 +36,12 @@ class AuthenticationSecurityTests {
         });
         AuthService service = new AuthService(users, encoder, mock(AuthenticationManager.class),
                 mock(JwtTokenProvider.class), profiles,
-                mock(MediaStorageService.class), mock(EmailVerificationService.class));
+                mock(MediaStorageService.class), mock(EmailVerificationService.class), new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+                    protected Object doGetTransaction() { return new Object(); }
+                    protected void doBegin(Object tx, org.springframework.transaction.TransactionDefinition definition) {}
+                    protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+                    protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+                });
 
         service.register(new RegisterRequest("Test Member", "member@example.com", "MemberPass123!",
                 28, 170, 65.0, "Wellness", "Vegetarian"));
@@ -54,19 +59,26 @@ class AuthenticationSecurityTests {
         PasswordResetOtpRepository codes = mock(PasswordResetOtpRepository.class);
         PasswordResetMailService mail = mock(PasswordResetMailService.class);
         User user = user("old-password", 0L);
-        when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findForUpdateByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(codes.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.empty());
-        PasswordResetService service = resetService(users, codes, mail);
+        var outbox = mock(AccountEmailOutbox.class);
+        when(outbox.codeFor(any())).thenReturn("123456");
+        when(codes.save(any())).thenAnswer(call -> {
+            PasswordResetOtp code = call.getArgument(0);
+            code.setId(19L);
+            return code;
+        });
+        PasswordResetService service = resetService(users, codes, mail, outbox);
 
         service.request(new ForgotPasswordRequest(user.getEmail()));
 
         ArgumentCaptor<PasswordResetOtp> saved = ArgumentCaptor.forClass(PasswordResetOtp.class);
-        ArgumentCaptor<String> deliveredCode = ArgumentCaptor.forClass(String.class);
         verify(codes).save(saved.capture());
-        verify(mail).sendOtp(eq(user.getEmail()), eq(user.getFullName()), deliveredCode.capture(), eq(10L));
-        assertThat(deliveredCode.getValue()).matches("\\d{6}");
-        assertThat(saved.getValue().getCodeHash()).isNotEqualTo(deliveredCode.getValue()).startsWith("$2");
-        assertThat(encoder.matches(deliveredCode.getValue(), saved.getValue().getCodeHash())).isTrue();
+        var job = ArgumentCaptor.forClass(java.util.UUID.class);
+        verify(outbox).enqueue(job.capture(), isNull(), eq(19L));
+        verify(outbox).deliver(job.getValue());
+        assertThat(saved.getValue().getCodeHash()).isNotEqualTo("123456").startsWith("$2");
+        assertThat(encoder.matches("123456", saved.getValue().getCodeHash())).isTrue();
     }
 
     @Test
@@ -77,7 +89,7 @@ class AuthenticationSecurityTests {
         User user = user("old-password", 3L);
         PasswordResetOtp code = PasswordResetOtp.builder().user(user).codeHash(encoder.encode("123456"))
                 .attempts(0).expiresAt(Instant.now().plusSeconds(300)).build();
-        when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findForUpdateByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(codes.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.of(code));
 
         resetService(users, codes, mail).reset(new ResetPasswordRequest(user.getEmail(), "123456", "NewPassword123!"));
@@ -94,7 +106,7 @@ class AuthenticationSecurityTests {
         User user = user("old-password", 0L);
         PasswordResetOtp code = PasswordResetOtp.builder().user(user).codeHash(encoder.encode("123456"))
                 .attempts(4).expiresAt(Instant.now().plusSeconds(300)).build();
-        when(users.findByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findForUpdateByEmailIgnoreCase(user.getEmail())).thenReturn(Optional.of(user));
         when(codes.findFirstByUserIdAndConsumedAtIsNullOrderByCreatedAtDesc(user.getId())).thenReturn(Optional.of(code));
 
         assertThatThrownBy(() -> resetService(users, codes, mock(PasswordResetMailService.class))
@@ -106,7 +118,18 @@ class AuthenticationSecurityTests {
 
     private PasswordResetService resetService(UserRepository users, PasswordResetOtpRepository codes,
                                                PasswordResetMailService mail) {
-        PasswordResetService service = new PasswordResetService(users, codes, encoder, mail);
+        return resetService(users, codes, mail, mock(AccountEmailOutbox.class));
+    }
+
+    private PasswordResetService resetService(UserRepository users, PasswordResetOtpRepository codes,
+                                               PasswordResetMailService mail, AccountEmailOutbox outbox) {
+        var manager = new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+            protected Object doGetTransaction() { return new Object(); }
+            protected void doBegin(Object tx, org.springframework.transaction.TransactionDefinition definition) {}
+            protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+            protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {}
+        };
+        PasswordResetService service = new PasswordResetService(users, codes, encoder, mail, outbox, manager);
         ReflectionTestUtils.setField(service, "expirationMinutes", 10L);
         ReflectionTestUtils.setField(service, "resendCooldownSeconds", 60L);
         ReflectionTestUtils.setField(service, "maxAttempts", 5);

@@ -2,10 +2,11 @@ package com.wellnessapp.service;
 
 import com.wellnessapp.entity.*;
 import com.wellnessapp.repository.*;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 import java.util.*;
 
@@ -23,6 +24,12 @@ public class PushDeliveryWorker {
     private final WebPushClient web;
     private final Clock clock;
     private final ZoneId applicationZoneId;
+    private final PlatformTransactionManager transactions;
+    private final jakarta.persistence.EntityManager entityManager;
+
+    private record Claim(Long id, UUID token, Instant expiresAt, String receiptId,
+                         Map<String, Object> message, PushDevice webDevice) {}
+
 
     private boolean valid(PushDelivery d, PushQueueService.Settings settings) {
         var device = d.getDevice(); var event = d.getNotification();
@@ -164,80 +171,137 @@ public class PushDeliveryWorker {
         String code = result.path("details").path("error").asText();
         if ("DeviceNotRegistered".equals(code)) {
             // A late receipt must not disable a token that has since been registered by another session.
-            if (d.getDevice().getRegistrationId().equals(d.getRegistrationId())) d.getDevice().setEnabled(false);
+            disableDevice(d);
             fail(d, code, false);
         } else if ("MessageRateExceeded".equals(code)) fail(d, code, true);
         else if (Set.of("MessageTooBig", "MismatchSenderId", "InvalidCredentials").contains(code)) fail(d, code, false);
         else fail(d, "ProviderError", false);
     }
-    /** Bounded batches and row locks prevent concurrent backend instances from sending the same queued row. */
-    @Transactional public void sendExpoPending() { sendPending(PushDevice.Provider.EXPO, 25); }
-    @Transactional public void sendWebPending() {
-        // Another backend instance may have working web credentials. Do not
-        // consume its browser queue when this instance is unconfigured.
-        if (web.available()) sendPending(PushDevice.Provider.WEB, 5);
+    public void sendExpoPending() {
+        var claims = claim(PushDevice.Provider.EXPO, PushDelivery.Status.QUEUED, 25);
+        if (claims.isEmpty()) return;
+        JsonNode tickets;
+        try {
+            tickets = expo.send(claims.stream().map(Claim::message).toList());
+            if (!tickets.isArray() || tickets.size() != claims.size()) throw new ExpoPushClient.ProviderException(false);
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            boolean retry = !(error instanceof ExpoPushClient.ProviderException provider) || provider.retryable;
+            for (var claim : claims) finish(claim, row -> fail(row, retry ? "TransportError" : "ProviderRejected", retry));
+            return;
+        }
+        for (int i = 0; i < claims.size(); i++) {
+            var ticket = tickets.get(i);
+            finish(claims.get(i), row -> result(row, ticket, false));
+        }
     }
 
-    private void sendPending(PushDevice.Provider provider, int batchSize) {
-        var rows = lockedBatch(provider, PushDelivery.Status.QUEUED, batchSize);
-        if (rows.isEmpty()) return;
-        var settings = queue.settingsFor(rows.stream().map(row -> row.getNotification().getUser().getId()).distinct().toList());
-        long lagMs = rows.stream().mapToLong(row -> Math.max(0,
-                Duration.between(row.getNotification().getScheduledAt(), clock.instant()).toMillis())).max().orElse(0);
-        log.info("Push batch provider={} selected={} oldestScheduledLagMs={}", provider, rows.size(), lagMs);
-        var ready = new ArrayList<PushDelivery>();
-        for (var d : rows) {
-            if (!clock.instant().isBefore(d.getExpiresAt()) || !valid(d, settings.getOrDefault(d.getNotification().getUser().getId(), PushQueueService.DEFAULT_SETTINGS))) d.setStatus(PushDelivery.Status.CANCELLED);
-            else { d.setAttempts(d.getAttempts() + 1); ready.add(d); }
-        }
-        // Only explicitly registered WEB devices use the optional browser transport.
-        for (var delivery : ready.stream().filter(d -> d.getDevice().getProvider() == PushDevice.Provider.WEB).toList()) {
-            try {
-                var original = message(delivery, settings.getOrDefault(delivery.getNotification().getUser().getId(), PushQueueService.DEFAULT_SETTINGS));
-                var data = new LinkedHashMap<>((Map<String, Object>) original.get("data"));
-                data.put("registrationId", delivery.getRegistrationId());
-                delivery.setLastAttemptAt(clock.instant());
-                int status = web.send(delivery.getDevice(), Map.of("title", original.get("title"),
-                        "body", original.get("body"), "data", data),
-                        (int) Math.max(1, Duration.between(clock.instant(), delivery.getExpiresAt()).getSeconds()));
-                if (status >= 200 && status < 300) { delivery.setStatus(PushDelivery.Status.DELIVERED); delivery.setAcceptedAt(clock.instant()); delivery.setLastError(null); }
-                else if (status == 404 || status == 410) {
-                    if (delivery.getDevice().getRegistrationId().equals(delivery.getRegistrationId())) delivery.getDevice().setEnabled(false);
-                    fail(delivery, "DeviceNotRegistered", false);
-                } else fail(delivery, "WebProviderRejected", status == 429 || status >= 500);
-            } catch (Exception error) {
-                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-                fail(delivery, "WebTransportError", true);
-            }
-        }
-        ready.removeIf(d -> d.getDevice().getProvider() == PushDevice.Provider.WEB);
-        if (ready.isEmpty()) return;
-        try {
-            var messages = ready.stream().map(row -> message(row, settings.getOrDefault(row.getNotification().getUser().getId(), PushQueueService.DEFAULT_SETTINGS))).toList();
-            ready.forEach(row -> row.setLastAttemptAt(clock.instant()));
-            var results = expo.send(messages);
-            if (!results.isArray() || results.size() != ready.size()) throw new ExpoPushClient.ProviderException(false);
-            for (int i = 0; i < ready.size(); i++) result(ready.get(i), results.get(i), false);
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            boolean retry = !(e instanceof ExpoPushClient.ProviderException p) || p.retryable;
-            ready.forEach(d -> fail(d, retry ? "TransportError" : "ProviderRejected", retry));
+    public void sendWebPending() {
+        if (!web.available()) return;
+        for (var claim : claim(PushDevice.Provider.WEB, PushDelivery.Status.QUEUED, 5)) {
+            if (Thread.currentThread().isInterrupted()) return;
+            sendWeb(claim);
         }
     }
-    @Transactional public void checkReceipts() {
-        var rows = lockedBatch(PushDevice.Provider.EXPO, PushDelivery.Status.RECEIPT, 25);
-        if (rows.isEmpty()) return;
+
+    @SuppressWarnings("unchecked")
+    private void sendWeb(Claim claim) {
+        int status;
         try {
-            var results = expo.receipts(rows.stream().map(PushDelivery::getReceiptId).toList());
-            for (var d : rows) {
-                var receipt = results.path(d.getReceiptId());
-                if (receipt.isMissingNode()) waitForReceipt(d); else result(d, receipt, true);
-            }
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            rows.forEach(this::waitForReceipt);
+            var message = claim.message();
+            var data = new LinkedHashMap<>((Map<String, Object>) message.get("data"));
+            data.put("registrationId", claim.webDevice().getRegistrationId());
+            status = web.send(claim.webDevice(), Map.of("title", message.get("title"), "body", message.get("body"), "data", data),
+                    (int) Math.max(1, Duration.between(clock.instant(), claim.expiresAt()).getSeconds()));
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            finish(claim, row -> fail(row, "WebTransportError", true));
+            return;
         }
+        finish(claim, row -> {
+            if (status >= 200 && status < 300) {
+                row.setStatus(PushDelivery.Status.DELIVERED);
+                row.setAcceptedAt(clock.instant());
+                row.setLastError(null);
+            } else if (status == 404 || status == 410) {
+                disableDevice(row);
+                fail(row, "DeviceNotRegistered", false);
+            } else fail(row, "WebProviderRejected", status == 429 || status >= 500);
+        });
     }
+
+    public void checkReceipts() {
+        var claims = claim(PushDevice.Provider.EXPO, PushDelivery.Status.RECEIPT, 25);
+        if (claims.isEmpty()) return;
+        JsonNode receipts;
+        try {
+            receipts = expo.receipts(claims.stream().map(Claim::receiptId).toList());
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            for (var claim : claims) finish(claim, this::waitForReceipt);
+            return;
+        }
+        for (var claim : claims) finish(claim, row -> {
+            var receipt = receipts.path(claim.receiptId());
+            if (receipt.isMissingNode()) waitForReceipt(row);
+            else result(row, receipt, true);
+        });
+    }
+
+    private List<Claim> claim(PushDevice.Provider provider, PushDelivery.Status status, int batchSize) {
+        return new TransactionTemplate(transactions).execute(transaction -> {
+            var rows = lockedBatch(provider, status, batchSize);
+            if (rows.isEmpty()) return List.of();
+            boolean sending = status == PushDelivery.Status.QUEUED;
+            var settings = sending
+                    ? queue.settingsFor(rows.stream().map(row -> row.getNotification().getUser().getId()).distinct().toList())
+                    : Map.<Long, PushQueueService.Settings>of();
+            var claims = new ArrayList<Claim>();
+            for (var row : rows) {
+                var preference = settings.getOrDefault(row.getNotification().getUser().getId(), PushQueueService.DEFAULT_SETTINGS);
+                if (sending && (!clock.instant().isBefore(row.getExpiresAt()) || !valid(row, preference))) {
+                    row.setStatus(PushDelivery.Status.CANCELLED);
+                    row.setClaimToken(null);
+                    row.setLeaseUntil(null);
+                    continue;
+                }
+                if (sending && row.getAttempts() >= 5) {
+                    fail(row, "AttemptsExhausted", false);
+                    row.setClaimToken(null);
+                    row.setLeaseUntil(null);
+                    continue;
+                }
+                if (sending) {
+                    row.setAttempts(row.getAttempts() + 1);
+                    row.setLastAttemptAt(clock.instant());
+                }
+                UUID token = UUID.randomUUID();
+                row.setClaimToken(token);
+                row.setLeaseUntil(clock.instant().plusSeconds(120));
+                claims.add(new Claim(row.getId(), token, row.getExpiresAt(), row.getReceiptId(),
+                        sending ? message(row, preference) : Map.of(),
+                        provider == PushDevice.Provider.WEB ? row.getDevice() : null));
+            }
+            return claims;
+        });
+    }
+
+    private void finish(Claim claim, java.util.function.Consumer<PushDelivery> update) {
+        new TransactionTemplate(transactions).executeWithoutResult(transaction ->
+            deliveries.lockClaim(claim.id(), claim.token()).flatMap(deliveries::findById).ifPresent(row -> {
+                update.accept(row);
+                row.setClaimToken(null);
+                row.setLeaseUntil(null);
+            }));
+    }
+
+    private void disableDevice(PushDelivery delivery) {
+        PushDevice device = delivery.getDevice();
+        entityManager.flush();
+        entityManager.refresh(device, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (device.getRegistrationId().equals(delivery.getRegistrationId())) device.setEnabled(false);
+    }
+
     private List<PushDelivery> lockedBatch(PushDevice.Provider provider, PushDelivery.Status status, int limit) {
         var ids = deliveries.lockReadyIds(provider.name(), status.name(), clock.instant(), limit);
         return ids.isEmpty() ? List.of() : deliveries.findByIdInOrderByNextAttemptAtAscIdAsc(ids);

@@ -1,7 +1,7 @@
 package com.wellnessapp.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.entity.*;
 import com.wellnessapp.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +57,7 @@ public class WeeklyAdherenceService {
         }
         saved.setWaterGoalMl(goal(profiles.findByUserId(memberId).orElse(null)));
         try { saved.setHabitTargets(json.writeValueAsString(habits.values())); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("Could not save daily targets", error); }
+        catch (tools.jackson.core.JacksonException error) { throw new IllegalStateException("Could not save daily targets", error); }
         targets.save(saved);
     }
 
@@ -136,6 +136,6 @@ public class WeeklyAdherenceService {
     private LocalDate today() { return LocalDate.now(clock.withZone(applicationZoneId)); }
     private List<Habit> decode(String value) {
         try { return json.readValue(value, new TypeReference<List<Habit>>() {}); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException error) { throw new IllegalStateException("Could not read daily targets", error); }
+        catch (tools.jackson.core.JacksonException error) { throw new IllegalStateException("Could not read daily targets", error); }
     }
 }

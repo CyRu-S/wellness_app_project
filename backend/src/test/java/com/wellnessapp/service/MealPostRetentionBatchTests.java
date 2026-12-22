@@ -16,14 +16,17 @@ class MealPostRetentionBatchTests {
         var storage = mock(MediaStorageService.class);
         var transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
-        var hundred = IntStream.range(0, 100).mapToObj(index -> MealPost.builder().mediaKey("old-" + index).build()).toList();
-        var five = hundred.subList(0, 5);
-        when(posts.findTop100ByPostedAtLessThanOrderByIdAsc(any())).thenReturn(hundred, hundred, five);
-        var service = new MealPostRetentionService(posts, storage, Clock.systemUTC(), ZoneId.of("Asia/Kolkata"), transactions);
+        var all = IntStream.range(0, 205).mapToObj(index -> MealPost.builder().mediaKey("old-" + index).build()).toList();
+        all.getFirst().setLegacyMediaKey("pre-migration.jpg");
+        when(posts.findTop100ByPostedAtLessThanEqualAndMediaKeyIsNotNullOrderByIdAsc(any())).thenReturn(all.subList(0,100),all.subList(100,200),all.subList(200,205));
+        var service = new MealPostRetentionService(posts, storage, Clock.systemUTC(), new com.wellnessapp.media.MediaProperties(), transactions);
         assertThat(service.removeExpiredPosts()).isEqualTo(205);
-        verify(posts, times(3)).findTop100ByPostedAtLessThanOrderByIdAsc(any());
-        verify(posts, times(3)).flush();
-        verify(storage, times(205)).deleteQuietly(any());
+        verify(posts, times(3)).findTop100ByPostedAtLessThanEqualAndMediaKeyIsNotNullOrderByIdAsc(any());
+        verify(posts, times(3)).saveAllAndFlush(any());
+        verify(posts, never()).deleteAll(any());
+        verify(storage, times(206)).queueExpired(any());
+        verify(storage).queueExpired("pre-migration.jpg");
+        assertThat(all).allMatch(post -> post.getMediaKey()==null && post.getLegacyMediaKey()!=null);
         verify(transactions, times(3)).commit(any());
         verify(transactions, never()).rollback(any());
     }

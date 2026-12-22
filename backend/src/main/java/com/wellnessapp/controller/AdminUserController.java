@@ -19,7 +19,18 @@ import java.util.List;
     private final ProfileService profiles;
     record UserSummary(Long id, String name, String email, String role, String status, Instant createdAt, String profileImageUrl) {}
     @GetMapping List<UserSummary> list() { return admin.users().stream().map(user -> new UserSummary(user.getId(), user.getFullName(), user.getEmail(), user.getRole().name(), user.getStatus().name(), user.getCreatedAt(), user.getRole() == User.Role.USER ? profiles.adminPhotoUrl(user.getId()) : null)).toList(); }
-    @GetMapping("/{memberId}/journal") AdminMemberJournalResponse journal(@PathVariable Long memberId) { return journals.get(memberId); }
+    @GetMapping("/{memberId}/journal/history")
+    com.wellnessapp.dto.mealpost.MealHistoryPage<com.wellnessapp.dto.admin.AdminMemberJournalResponse.HistoryPost> historyPage(
+            @PathVariable Long memberId,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) java.time.Instant before,
+            @RequestParam(required = false) Long beforeId) {
+        return journals.historyPage(memberId, limit, before, beforeId);
+    }
+
+    @GetMapping("/{memberId}/journal") AdminMemberJournalResponse journal(@PathVariable Long memberId, @RequestParam(required = false) Integer historyLimit) {
+        return journals.get(memberId, historyLimit);
+    }
     @PatchMapping("/{memberId}/water-goal") AdminMemberJournalResponse.Member updateWaterGoal(
             @PathVariable Long memberId,
             @Valid @RequestBody UpdateMemberWaterGoalRequest request) {

@@ -53,7 +53,9 @@ public record SharedMemberTodayResponse(
             Instant postedAt,
             boolean completed,
             String imageUrl,
-            Nutrition nutrition
+            Nutrition nutrition,
+            Instant imageExpiresAt,
+            boolean imageAvailable
     ) {}
 
     public record WaterEntry(Long id, int amountMl, Instant loggedAt) {}

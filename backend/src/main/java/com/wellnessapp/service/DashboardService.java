@@ -30,10 +30,8 @@ public class DashboardService {
         var snapshot = memberAccess.adminMemberToday(user.getId());
         var summary = snapshot.summary();
         var sessions = activityService.today(email);
-        var dates = new java.util.HashSet<>(meals.consumedDates(user.getId()));
-        LocalDate cursor = dates.contains(date) ? date : date.minusDays(1);
-        int streak = 0;
-        while (dates.contains(cursor)) { streak++; cursor = cursor.minusDays(1); }
+        int streak = meals.currentStreaks(java.util.List.of(user.getId()), date, date.minusDays(1)).stream()
+                .findFirst().map(MealRepository.Streak::getLength).orElse(0);
         var lastMeal = snapshot.meals().stream().filter(meal -> meal.postedAt() != null)
                 .max(java.util.Comparator.comparing(com.wellnessapp.dto.access.SharedMemberTodayResponse.MealEntry::postedAt)).orElse(null);
         return new DashboardResponse(user.getFullName(), summary.completionPercentage(),

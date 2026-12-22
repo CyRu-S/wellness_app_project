@@ -1,7 +1,7 @@
 package com.wellnessapp.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.wellnessapp.dto.plan.*;
 import com.wellnessapp.entity.*;
 import com.wellnessapp.exception.*;
@@ -431,12 +431,12 @@ public class PlanService {
 
     private String writeSnapshot(SaveMealPlanRequest request) {
         try { return objectMapper.writeValueAsString(request); }
-        catch (JsonProcessingException error) { throw new BadRequestException("The current plan could not be preserved"); }
+        catch (JacksonException error) { throw new BadRequestException("The current plan could not be preserved"); }
     }
 
     private SaveMealPlanRequest readSnapshot(String snapshot) {
         try { return objectMapper.readValue(snapshot, SaveMealPlanRequest.class); }
-        catch (JsonProcessingException error) { throw new BadRequestException("The previous diet plan could not be restored"); }
+        catch (JacksonException error) { throw new BadRequestException("The previous diet plan could not be restored"); }
     }
     private boolean isDailyTask(PlanItem item) {
         return item.getType() == PlanItem.Type.HEALTHY_HABIT || item.getType() == PlanItem.Type.ACTIVITY;
